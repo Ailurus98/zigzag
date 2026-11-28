@@ -1283,7 +1283,7 @@ impl Studio {
                 egui::Popup::menu(&resp)
                     .id(popup_id)
                     .anchor(egui::PopupAnchor::Position(egui::Pos2::new(
-                        resp.rect.left() - 4.0,
+                        resp.rect.left() - 8.0,
                         resp.rect.bottom(),
                     )))
                     .align(egui::RectAlign::BOTTOM_START)
