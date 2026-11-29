@@ -851,9 +851,7 @@ impl Document {
         spec: &TextSpec,
         placed: Option<Affine>,
     ) -> Result<()> {
-        // (A lone space is allowed: the studio sets it while all the text
-        // is deleted mid-edit, so the frame and caret have an element.)
-        if spec.text.is_empty() || (spec.text.trim().is_empty() && spec.text != " ") {
+        if spec.text.trim().is_empty() {
             bail!("lettering can't be empty; delete the object instead");
         }
         let uid = self
@@ -917,14 +915,18 @@ impl Document {
         // Keep the stitch settings already in the id.
         let el = spec.element(&id, &arc_id, transform.as_deref());
         drop(doc);
+        let prev_xml = self.xml.clone();
         self.xml.replace_range(range, &el);
         let map = self.uid_map(&HashMap::new());
         self.import(&map)?;
-        if let Some(s) = self.shapes.iter_mut().find(|s| s.uid == uid) {
-            s.params.kind = Some(spec.kind);
-            s.color = spec.color;
-            s.paint = spec.color;
-        }
+        let Some(s) = self.shapes.iter_mut().find(|s| s.uid == uid) else {
+            self.xml = prev_xml;
+            self.import(&map)?;
+            bail!("the font produced no outlines for that text");
+        };
+        s.params.kind = Some(spec.kind);
+        s.color = spec.color;
+        s.paint = spec.color;
         Ok(())
     }
 }

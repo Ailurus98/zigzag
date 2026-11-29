@@ -1043,7 +1043,10 @@ impl Studio {
             // Text on a path: the clicked object was selected and is a path.
             let on_path = hit
                 .filter(|&i| self.sel_indices().contains(&i) && self.doc.lettering(i).is_none())
-                .and_then(|i| self.doc.edit_path(i).ok().map(|p| (i, p)));
+                .and_then(|i| {
+                    let uid = self.doc.shapes.get(i)?.uid;
+                    self.doc.edit_path(i).ok().map(|p| (uid, p))
+                });
             let mut spec = self.new_text_spec();
             let center = match &on_path {
                 Some((_, path)) => {
@@ -1065,10 +1068,9 @@ impl Studio {
             spec.text = tr("Text").into();
             match self.add_lettering(&spec, center) {
                 Ok(i) => {
-                    if let Some((src, _)) = on_path {
+                    if let Some((src_uid, _)) = on_path {
                         // The path object itself is no longer sewn: it's the
                         // baseline now.
-                        let src_uid = self.doc.shapes[src].uid;
                         if let Some(j) = self.doc.shapes.iter().position(|s| s.uid == src_uid) {
                             self.doc.shapes[j].params.kind = Some(Kind::Skip);
                         }
@@ -1125,7 +1127,7 @@ impl Studio {
     /// or the edit ends.
     pub fn hidden_text(&self) -> Option<usize> {
         let t = self.lettering.typing.as_ref()?;
-        if !t.text.is_empty() || t.placeholder {
+        if !t.text.trim().is_empty() || t.placeholder {
             return None;
         }
         self.doc.shapes.iter().position(|s| s.uid == t.uid)
@@ -1181,7 +1183,8 @@ impl Studio {
         let mut line_step: i32 = 0;
         let mut shift_lines = false;
         let mut copied: Option<String> = None;
-        ctx.input_mut(|input| {
+        if !ctx.egui_wants_keyboard_input() {
+            ctx.input_mut(|input| {
             input.events.retain(|ev| {
                 match ev {
                     egui::Event::Text(s) => {
@@ -1345,7 +1348,8 @@ impl Studio {
                     _ => true,
                 }
             });
-        });
+            });
+        }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
         if let Some(step) = kern_step
             && let Some(mut spec) = self.doc.lettering(i)
@@ -1388,30 +1392,35 @@ impl Studio {
         }
         if changed && let Some(spec) = self.doc.lettering(i) {
             t.placeholder = false;
-            // Everything deleted: the letters stay in the document (a text
-            // element with no letters would have no outline, and vanish)
-            // but are hidden; just the frame and caret show.
-            if !t.text.is_empty() {
+            // Everything deleted (or whitespace-only): the letters stay in the
+            // document (a text element with no visible glyphs would have no
+            // outline, and vanish) but are hidden; just the frame and caret show.
+            if !t.text.trim().is_empty() {
                 let new = TextSpec {
                     text: t.text.clone(),
                     ..spec
                 };
                 // Live: no undo step per keystroke (one at the end).
-                let _ = self.doc.set_lettering(i, &new);
-                self.dirty = true;
-                self.modified = true;
+                if self.doc.set_lettering(i, &new).is_ok() {
+                    self.dirty = true;
+                    self.modified = true;
+                }
             } else {
                 self.drop_planned(&[i]);
             }
         }
+        let Some(i) = self.doc.shapes.iter().position(|s| s.uid == t.uid) else {
+            self.lettering.typing = Some(t);
+            return;
+        };
         // The caret: after the last glyph of the last line, as tall as the
         // letters, blinking.
         let b = crate::app::shape_bounds(&self.doc.shapes[i]);
-        if !b.is_empty() && (!t.text.is_empty() || t.placeholder) {
+        if !b.is_empty() && (!t.text.trim().is_empty() || t.placeholder) {
             t.empty_frame = Some((b.min.x, b.min.y, b.max.y));
         }
         let blink = (ctx.input(|i| i.time) * 2.0) as i64 % 2 == 0;
-        if t.text.is_empty() && !t.placeholder {
+        if t.text.trim().is_empty() && !t.placeholder {
             // Just the caret and a thin frame, where the letters were.
             if let Some((x0, y0, y1)) = t.empty_frame {
                 let p = crate::theme::pal(ctx);
@@ -2888,5 +2897,26 @@ mod editing_tests {
             assert!((now.size_mm - 60.0).abs() < 0.1, "{label}: {}", now.size_mm);
         }
         assert!(taken >= 2, "the buttons were pressed");
+    }
+
+    #[test]
+    fn typing_spaces_in_place_of_placeholder_keeps_typing_alive_and_does_not_play() {
+        let (mut h, _) = placed();
+        // Press Space directly while the placeholder "Text" is selected, then a second Space.
+        for _ in 0..2 {
+            h.key_press(Key::Space);
+            h.event(eframe::egui::Event::Text(" ".into()));
+            h.run_steps(2);
+            assert!(h.state().lettering.typing.is_some(), "typing stays active");
+            assert!(!h.state().playing, "space while typing must not start playback");
+        }
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "  ");
+        type_text(&mut h, "Hi");
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["  Hi"]);
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        assert!(h.state().lettering.typing.is_none());
+        assert_eq!(texts(&h), ["  Hi"]);
     }
 }

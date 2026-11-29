@@ -1075,7 +1075,14 @@ impl Studio {
     /// where it is, or goes to the end if the plan is now shorter than that.
     pub(crate) fn follow_plan(&mut self, was: usize) {
         let now = self.design.stitch_count();
+        if self.playing && was == 0 && now > 0 {
+            self.player = Some(0);
+            return;
+        }
         self.player = self.player.filter(|&p| p < was && p < now);
+        if self.playing && self.player.is_none() {
+            self.playing = false;
+        }
     }
 
     fn snapshot(&self) -> Snap {
@@ -2535,6 +2542,7 @@ impl Studio {
     }
 
     pub(crate) fn toggle_play(&mut self) {
+        self.player_acc = 0.0;
         if self.playing {
             self.playing = false;
         } else {
@@ -2551,6 +2559,10 @@ impl Studio {
             return;
         }
         let total = self.design.stitch_count();
+        if total == 0 && (self.dirty || self.planner.pending) {
+            ctx.request_repaint();
+            return;
+        }
         self.player_acc += self.speed * ctx.input(|i| i.stable_dt).min(0.1);
         let step = self.player_acc.floor() as usize;
         self.player_acc -= step as f32;
@@ -3577,12 +3589,16 @@ impl Studio {
         if self.view_tools.points {
             crate::view_tools::draw_points(&painter, rect, &self.view, &self.design, opts.limit);
         }
-        if let Some(i) = self.hovered.filter(|&h| Some(h) != self.sel_index()) {
+        if let Some(shape) = self
+            .hovered
+            .filter(|&h| Some(h) != self.sel_index())
+            .and_then(|i| self.doc.shapes.get(i))
+        {
             canvas::draw_outline(
                 &painter,
                 rect,
                 &self.view,
-                &self.doc.shapes[i],
+                shape,
                 Stroke::new(1.0, Color32::from_gray(60)),
             );
         }
