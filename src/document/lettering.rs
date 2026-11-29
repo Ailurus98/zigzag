@@ -533,7 +533,7 @@ impl TextSpec {
             ),
         };
         let common = format!(
-            "id=\"{}\"{t} data-tl-lettering=\"{}\" {} font-size=\"{}\" letter-spacing=\"{}\"{} fill=\"{fill}\" text-anchor=\"{}\"",
+            "id=\"{}\"{t} xml:space=\"preserve\" data-tl-lettering=\"{}\" {} font-size=\"{}\" letter-spacing=\"{}\"{} fill=\"{fill}\" text-anchor=\"{}\"",
             xml_escape(id),
             xml_escape(&self.data_attr()),
             font_attrs(self),
