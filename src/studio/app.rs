@@ -3215,7 +3215,8 @@ impl Studio {
         let (shift, alt) = ctx.input(|i| (i.modifiers.shift, i.modifiers.alt));
 
         // Space: hold and drag to pan (any tool); tap to play the stitch-out.
-        let space_down = !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(Key::Space));
+        let typing = ctx.egui_wants_keyboard_input() || self.lettering.typing.is_some();
+        let space_down = !typing && ctx.input(|i| i.key_down(Key::Space));
         // (Not while the pen is placing a point: there Space moves the point.)
         if space_down
             && self.space_pan.is_none()
@@ -3226,7 +3227,8 @@ impl Studio {
             self.space_pan = Some(false);
         }
         if !space_down {
-            if self.space_pan == Some(false)
+            if !typing
+                && self.space_pan == Some(false)
                 && self.action_enabled(crate::commands::Action::PlayPause)
             {
                 self.toggle_play();
