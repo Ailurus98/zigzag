@@ -18,6 +18,8 @@ pub struct LetteringState {
     pub fonts: Vec<String>,
     /// How many font faces there were when `fonts` was read.
     pub fonts_faces: usize,
+    /// Cached sorted font menu keyed by `(zigzag::svg::font_faces(), catalogue_rev)`.
+    pub font_menu: Option<((usize, u64), std::sync::Arc<[FontItem]>)>,
     pub font_filter: String,
     /// The Type tool is typing into this object (uid), in the box over the
     /// canvas; `typed` is the text as typed so far.
@@ -262,13 +264,8 @@ impl Typing {
     fn layout(&mut self, doc: &zigzag::document::Document, i: usize) -> &Layout {
         let rev = doc.rev();
         if self.layout.as_ref().is_none_or(|(r, _)| *r != rev) {
-            self.layout = Some((
-                rev,
-                Layout {
-                    carets: doc.carets(i),
-                    boxes: doc.glyph_boxes(i),
-                },
-            ));
+            let (carets, boxes) = doc.carets_and_boxes(i);
+            self.layout = Some((rev, Layout { carets, boxes }));
         }
         &self.layout.as_ref().unwrap().1
     }
@@ -434,10 +431,23 @@ impl Studio {
 
     /// The font menu: the fonts here, and the catalogue's others to
     /// download.
-    pub(crate) fn fonts(&mut self) -> Vec<FontItem> {
-        let here = self.fonts_here();
+    pub(crate) fn fonts(&mut self) -> std::sync::Arc<[FontItem]> {
         self.font_store.want_catalogue();
-        self.font_store.menu(&here)
+        let faces = zigzag::svg::font_faces();
+        let key = (faces, self.font_store.catalogue_rev());
+        if let Some((k, items)) = &self.lettering.font_menu
+            && *k == key
+        {
+            return std::sync::Arc::clone(items);
+        }
+        if self.lettering.fonts.is_empty() || self.lettering.fonts_faces != faces {
+            self.lettering.fonts = font_families();
+            self.lettering.fonts_faces = faces;
+        }
+        let items: std::sync::Arc<[FontItem]> =
+            self.font_store.menu(&self.lettering.fonts).into();
+        self.lettering.font_menu = Some((key, std::sync::Arc::clone(&items)));
+        items
     }
 
     pub fn open_text_window(&mut self) {
@@ -1100,6 +1110,8 @@ impl Studio {
                     if let Some((src_uid, _)) = on_path {
                         // The path object itself is no longer sewn: it's the
                         // baseline now.
+                        // baseline now. (Found by what it is: adding the
+                        // text read the document again.)
                         if let Some(j) = self.doc.shapes.iter().position(|s| s.uid == src_uid) {
                             self.doc.shapes[j].params.kind = Some(Kind::Skip);
                         }
@@ -1222,6 +1234,29 @@ impl Studio {
                             t.insert(s);
                             changed = true;
                             false
+        // (Not while a text field has the keyboard, the size in the bar
+        // above say: what's typed there is its own. A control that only
+        // has the focus, as after Tab, doesn't take the typing away.)
+        let elsewhere = ctx.text_edit_focused();
+        ctx.input_mut(|input| {
+            if elsewhere {
+                return;
+            }
+            input.events.retain(|ev| {
+                match ev {
+                    egui::Event::Text(s) => {
+                        t.insert(s);
+                        changed = true;
+                        false
+                    }
+                    egui::Event::Paste(s) => {
+                        t.insert(s);
+                        changed = true;
+                        false
+                    }
+                    egui::Event::Copy => {
+                        if t.selection().is_some() {
+                            copied = Some(t.selected_text());
                         }
                         egui::Event::Paste(s) => {
                             t.insert(s);
@@ -1464,6 +1499,10 @@ impl Studio {
             // Everything deleted (or whitespace-only): the letters stay in the
             // document (a text element with no visible glyphs would have no
             // outline, and vanish) but are hidden; just the frame and caret show.
+            // Everything deleted, or only spaces typed: the letters stay in
+            // the document (a text element with no letters would have no
+            // outline, and vanish) but are hidden; just the frame and caret
+            // show.
             if !t.text.trim().is_empty() {
                 let new = TextSpec {
                     text: t.text.clone(),
@@ -1478,6 +1517,7 @@ impl Studio {
                 self.drop_planned(&[i]);
             }
         }
+        // (Wherever it is now: setting its text read the document again.)
         let Some(i) = self.doc.shapes.iter().position(|s| s.uid == t.uid) else {
             self.lettering.typing = Some(t);
             return;
@@ -2972,12 +3012,18 @@ mod editing_tests {
     fn typing_spaces_in_place_of_placeholder_keeps_typing_alive_and_does_not_play() {
         let (mut h, _) = placed();
         // Press Space directly while the placeholder "Text" is selected, then a second Space.
+    /// (From Ansuman Samal's fix for issue 52.)
+    #[test]
+    fn typing_spaces_in_place_of_placeholder_keeps_typing_alive_and_does_not_play() {
+        let (mut h, _) = placed();
+        // Space pressed while the placeholder "Text" is selected, then again.
         for _ in 0..2 {
             h.key_press(Key::Space);
             h.event(eframe::egui::Event::Text(" ".into()));
             h.run_steps(2);
             assert!(h.state().lettering.typing.is_some(), "typing stays active");
             assert!(!h.state().playing, "space while typing must not start playback");
+            assert!(!h.state().playing, "Space while typing doesn't start the stitch-out");
         }
         assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "  ");
         type_text(&mut h, "Hi");
@@ -2993,6 +3039,10 @@ mod editing_tests {
     fn tab_while_typing_keeps_accepting_canvas_text() {
         let (mut h, _) = placed();
         type_text(&mut h, "Hi");
+    fn tab_while_typing_on_the_canvas_doesnt_take_the_typing_away() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hi");
+        h.run_steps(2);
         h.key_press(Key::Tab);
         h.run_steps(2);
         type_text(&mut h, "abc");
