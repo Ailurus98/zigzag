@@ -1130,14 +1130,6 @@ impl Document {
         // Keep the stitch settings already in the id.
         let el = spec.element(&id, &arc_id, transform.as_deref());
         drop(doc);
-        let prev_xml = self.xml.clone();
-        self.xml.replace_range(range, &el);
-        let map = self.uid_map(&HashMap::new());
-        self.import(&map)?;
-        let Some(s) = self.shapes.iter_mut().find(|s| s.uid == uid) else {
-            self.xml = prev_xml;
-            self.import(&map)?;
-            bail!("the font produced no outlines for that text");
         let before = self.xml.clone();
         self.xml.replace_range(range, &el);
         let map = self.uid_map(&HashMap::new());

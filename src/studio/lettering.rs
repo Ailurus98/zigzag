@@ -1226,6 +1226,9 @@ impl Studio {
         let mut shift_lines = false;
         let mut copied: Option<String> = None;
         let before = t.snapshot();
+        // (Not while a text field has the keyboard, the size in the bar
+        // above say: what's typed there is its own. A control that only
+        // has the focus, as after Tab, doesn't take the typing away.)
         if !ctx.text_edit_focused() {
             ctx.input_mut(|input| {
                 input.events.retain(|ev| {
@@ -1234,29 +1237,6 @@ impl Studio {
                             t.insert(s);
                             changed = true;
                             false
-        // (Not while a text field has the keyboard, the size in the bar
-        // above say: what's typed there is its own. A control that only
-        // has the focus, as after Tab, doesn't take the typing away.)
-        let elsewhere = ctx.text_edit_focused();
-        ctx.input_mut(|input| {
-            if elsewhere {
-                return;
-            }
-            input.events.retain(|ev| {
-                match ev {
-                    egui::Event::Text(s) => {
-                        t.insert(s);
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Paste(s) => {
-                        t.insert(s);
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Copy => {
-                        if t.selection().is_some() {
-                            copied = Some(t.selected_text());
                         }
                         egui::Event::Paste(s) => {
                             t.insert(s);
@@ -3008,10 +2988,6 @@ mod editing_tests {
         assert!(taken >= 2, "the buttons were pressed");
     }
 
-    #[test]
-    fn typing_spaces_in_place_of_placeholder_keeps_typing_alive_and_does_not_play() {
-        let (mut h, _) = placed();
-        // Press Space directly while the placeholder "Text" is selected, then a second Space.
     /// (From Ansuman Samal's fix for issue 52.)
     #[test]
     fn typing_spaces_in_place_of_placeholder_keeps_typing_alive_and_does_not_play() {
@@ -3022,7 +2998,6 @@ mod editing_tests {
             h.event(eframe::egui::Event::Text(" ".into()));
             h.run_steps(2);
             assert!(h.state().lettering.typing.is_some(), "typing stays active");
-            assert!(!h.state().playing, "space while typing must not start playback");
             assert!(!h.state().playing, "Space while typing doesn't start the stitch-out");
         }
         assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "  ");
@@ -3036,9 +3011,6 @@ mod editing_tests {
     }
 
     #[test]
-    fn tab_while_typing_keeps_accepting_canvas_text() {
-        let (mut h, _) = placed();
-        type_text(&mut h, "Hi");
     fn tab_while_typing_on_the_canvas_doesnt_take_the_typing_away() {
         let (mut h, _) = placed();
         type_text(&mut h, "Hi");
