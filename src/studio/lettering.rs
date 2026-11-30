@@ -3157,10 +3157,7 @@ mod editing_tests {
             }
         }
         h.run_steps(2);
-        assert_eq!(
-            h.state().lettering.typing.as_ref().unwrap().text,
-            "ABCD"
-        );
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "ABCD");
     }
 
     #[test]
@@ -3171,17 +3168,11 @@ mod editing_tests {
         // Undo the last typed character.
         h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Z);
         h.run_steps(2);
-        assert_eq!(
-            h.state().lettering.typing.as_ref().unwrap().text,
-            "Hell"
-        );
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "Hell");
         // Redo with Ctrl+Y (the Windows shortcut).
         h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Y);
         h.run_steps(2);
-        assert_eq!(
-            h.state().lettering.typing.as_ref().unwrap().text,
-            "Hello"
-        );
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "Hello");
     }
 
     #[test]
@@ -3204,6 +3195,9 @@ mod editing_tests {
         h.run_steps(1);
         let second = h.ctx.memory(|m| m.focused());
         assert!(second.is_some(), "second Tab should focus a UI control");
-        assert_ne!(first, second, "Tab should advance focus to the next UI control");
+        assert_ne!(
+            first, second,
+            "Tab should advance focus to the next UI control"
+        );
     }
 }
