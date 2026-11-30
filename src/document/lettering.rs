@@ -978,24 +978,7 @@ impl Document {
                 return Ok(false);
             };
 
-            let was = lettering_of(n, s).and_then(|l| l.glyph_scale());
-            let transform = placed
-                .or_else(|| {
-                    n.attribute("transform").map(|t| {
-                        let mut m = super::edit::parse_transform(t);
-                        if let Some((h, v)) = was {
-                            m = affine_mul(m, [1.0 / h, 0.0, 0.0, 1.0 / v, 0.0, 0.0]);
-                        }
-                        m
-                    })
-                })
-                .and_then(|m| {
-                    let same = m
-                        .iter()
-                        .zip(crate::geom::IDENTITY)
-                        .all(|(a, b)| (a - b).abs() < 1e-9);
-                    (!same).then(|| super::edit::fmt_matrix(m))
-                });
+            let transform = lettering_transform(n, s, placed);
             let mut range = n.range();
             let mut arc_id = None;
             if let Some(prev) = n.prev_sibling_element()
@@ -1093,24 +1076,7 @@ impl Document {
         // Where it's been put: its transform, less the glyph scale it was
         // written with (which a move or a turn since has folded into one
         // matrix with the rest).
-        let was = lettering_of(n, s).and_then(|l| l.glyph_scale());
-        let transform = placed
-            .or_else(|| {
-                n.attribute("transform").map(|t| {
-                    let mut m = super::edit::parse_transform(t);
-                    if let Some((h, v)) = was {
-                        m = affine_mul(m, [1.0 / h, 0.0, 0.0, 1.0 / v, 0.0, 0.0]);
-                    }
-                    m
-                })
-            })
-            .and_then(|m| {
-                let same = m
-                    .iter()
-                    .zip(crate::geom::IDENTITY)
-                    .all(|(a, b)| (a - b).abs() < 1e-9);
-                (!same).then(|| super::edit::fmt_matrix(m))
-            });
+        let transform = lettering_transform(n, s, placed);
         // The arc path sits right before the text, sharing its group.
         let mut range = n.range();
         let mut arc_id = None;
@@ -1181,6 +1147,31 @@ fn has_clip_path(n: roxmltree::Node) -> bool {
     n.attribute("clip-path").is_some()
         || n.attribute("style")
             .is_some_and(|s| s.to_ascii_lowercase().contains("clip-path"))
+}
+
+fn lettering_transform(
+    n: roxmltree::Node,
+    s: &crate::svg::Shape,
+    placed: Option<Affine>,
+) -> Option<String> {
+    let glyph_scale = lettering_of(n, s).and_then(|l| l.glyph_scale());
+    placed
+        .or_else(|| {
+            n.attribute("transform").map(|t| {
+                let mut m = super::edit::parse_transform(t);
+                if let Some((h, v)) = glyph_scale {
+                    m = affine_mul(m, [1.0 / h, 0.0, 0.0, 1.0 / v, 0.0, 0.0]);
+                }
+                m
+            })
+        })
+        .and_then(|m| {
+            let same = m
+                .iter()
+                .zip(crate::geom::IDENTITY)
+                .all(|(a, b)| (a - b).abs() < 1e-9);
+            (!same).then(|| super::edit::fmt_matrix(m))
+        })
 }
 
 /// The lettering settings recorded on a `<text>` element (`s` is its shape).

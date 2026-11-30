@@ -1109,7 +1109,6 @@ impl Studio {
                 Ok(i) => {
                     if let Some((src_uid, _)) = on_path {
                         // The path object itself is no longer sewn: it's the
-                        // baseline now.
                         // baseline now. (Found by what it is: adding the
                         // text read the document again.)
                         if let Some(j) = self.doc.shapes.iter().position(|s| s.uid == src_uid) {
