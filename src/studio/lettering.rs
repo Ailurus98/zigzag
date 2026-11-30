@@ -52,6 +52,17 @@ pub struct Typing {
     /// The text as laid out (caret lines and glyph boxes), for the
     /// document revision it was computed from.
     pub layout: Option<(u64, Layout)>,
+    undo: Vec<TypingSnapshot>,
+    redo: Vec<TypingSnapshot>,
+}
+
+/// A snapshot of `Typing` for in-session undo/redo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TypingSnapshot {
+    text: String,
+    cursor: usize,
+    anchor: Option<usize>,
+    placeholder: bool,
 }
 
 /// The laid-out text: carets between the letters and the letters' boxes.
@@ -74,7 +85,25 @@ impl Typing {
             anchor: None,
             dragging: false,
             layout: None,
+            undo: Vec::new(),
+            redo: Vec::new(),
         }
+    }
+
+    fn snapshot(&self) -> TypingSnapshot {
+        TypingSnapshot {
+            text: self.text.clone(),
+            cursor: self.cursor,
+            anchor: self.anchor,
+            placeholder: self.placeholder,
+        }
+    }
+
+    fn restore(&mut self, s: TypingSnapshot) {
+        self.text = s.text;
+        self.cursor = s.cursor.min(self.len());
+        self.anchor = s.anchor.map(|a| a.min(self.len()));
+        self.placeholder = s.placeholder;
     }
 
     fn len(&self) -> usize {
@@ -1178,176 +1207,187 @@ impl Studio {
         // Take the keys: text, Backspace, Enter, Escape (and paste).
         let mut done = false;
         let mut changed = false;
+        let mut hist: Option<bool> = None; // Some(false) = undo, Some(true) = redo
         let mut kern_step: Option<f64> = None;
         // Up/down: +1 / -1 lines, moved by geometry after the keys.
         let mut line_step: i32 = 0;
         let mut shift_lines = false;
         let mut copied: Option<String> = None;
-        if !ctx.egui_wants_keyboard_input() {
+        let before = t.snapshot();
+        if !ctx.text_edit_focused() {
             ctx.input_mut(|input| {
-            input.events.retain(|ev| {
-                match ev {
-                    egui::Event::Text(s) => {
-                        t.insert(s);
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Paste(s) => {
-                        t.insert(s);
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Copy => {
-                        if t.selection().is_some() {
-                            copied = Some(t.selected_text());
-                        }
-                        false
-                    }
-                    egui::Event::Cut => {
-                        if t.selection().is_some() {
-                            copied = Some(t.selected_text());
-                            t.delete_selection();
+                input.events.retain(|ev| {
+                    match ev {
+                        egui::Event::Text(s) => {
+                            t.insert(s);
                             changed = true;
+                            false
                         }
-                        false
+                        egui::Event::Paste(s) => {
+                            t.insert(s);
+                            changed = true;
+                            false
+                        }
+                        egui::Event::Copy => {
+                            if t.selection().is_some() {
+                                copied = Some(t.selected_text());
+                            }
+                            false
+                        }
+                        egui::Event::Cut => {
+                            if t.selection().is_some() {
+                                copied = Some(t.selected_text());
+                                t.delete_selection();
+                                changed = true;
+                            }
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::A,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } if modifiers.command => {
+                            t.select_all();
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Z,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } if modifiers.command => {
+                            hist = Some(modifiers.shift);
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Backspace,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            t.backspace(modifiers.alt || modifiers.command);
+                            changed = true;
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Delete,
+                            pressed: true,
+                            ..
+                        } => {
+                            t.delete_forward();
+                            changed = true;
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Enter,
+                            pressed: true,
+                            ..
+                        } => {
+                            t.insert("\n");
+                            changed = true;
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Escape,
+                            pressed: true,
+                            ..
+                        } => {
+                            done = true;
+                            false
+                        }
+                        // Option+←/→: kern the pair at the caret (as Illustrator
+                        // does), by 0.1 mm.
+                        egui::Event::Key {
+                            key: key @ (egui::Key::ArrowLeft | egui::Key::ArrowRight),
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } if modifiers.alt => {
+                            kern_step = Some(if *key == egui::Key::ArrowLeft {
+                                -0.1
+                            } else {
+                                0.1
+                            });
+                            false
+                        }
+                        // ←/→ move the caret; ⌘←/→ (or Home/End) to the ends of
+                        // the line; Shift extends the selection. Without Shift,
+                        // ←/→ with a selection collapse it to that end.
+                        egui::Event::Key {
+                            key: egui::Key::ArrowLeft,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            let k = if modifiers.command {
+                                t.line_edge(false)
+                            } else if let Some(r) = t.selection().filter(|_| !modifiers.shift) {
+                                r.start
+                            } else {
+                                t.cursor.saturating_sub(1)
+                            };
+                            t.move_to(k, modifiers.shift);
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::ArrowRight,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            let k = if modifiers.command {
+                                t.line_edge(true)
+                            } else if let Some(r) = t.selection().filter(|_| !modifiers.shift) {
+                                r.end
+                            } else {
+                                t.cursor + 1
+                            };
+                            t.move_to(k, modifiers.shift);
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::Home,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            t.move_to(t.line_edge(false), modifiers.shift);
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::End,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            t.move_to(t.line_edge(true), modifiers.shift);
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::ArrowUp,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            line_step -= 1;
+                            shift_lines = modifiers.shift;
+                            false
+                        }
+                        egui::Event::Key {
+                            key: egui::Key::ArrowDown,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => {
+                            line_step += 1;
+                            shift_lines = modifiers.shift;
+                            false
+                        }
+                        egui::Event::Key { .. } => false,
+                        _ => true,
                     }
-                    egui::Event::Key {
-                        key: egui::Key::A,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } if modifiers.command => {
-                        t.select_all();
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::Backspace,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        t.backspace(modifiers.alt || modifiers.command);
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::Delete,
-                        pressed: true,
-                        ..
-                    } => {
-                        t.delete_forward();
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::Enter,
-                        pressed: true,
-                        ..
-                    } => {
-                        t.insert("\n");
-                        changed = true;
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::Escape,
-                        pressed: true,
-                        ..
-                    } => {
-                        done = true;
-                        false
-                    }
-                    // Option+←/→: kern the pair at the caret (as Illustrator
-                    // does), by 0.1 mm.
-                    egui::Event::Key {
-                        key: key @ (egui::Key::ArrowLeft | egui::Key::ArrowRight),
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } if modifiers.alt => {
-                        kern_step = Some(if *key == egui::Key::ArrowLeft {
-                            -0.1
-                        } else {
-                            0.1
-                        });
-                        false
-                    }
-                    // ←/→ move the caret; ⌘←/→ (or Home/End) to the ends of
-                    // the line; Shift extends the selection. Without Shift,
-                    // ←/→ with a selection collapse it to that end.
-                    egui::Event::Key {
-                        key: egui::Key::ArrowLeft,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        let k = if modifiers.command {
-                            t.line_edge(false)
-                        } else if let Some(r) = t.selection().filter(|_| !modifiers.shift) {
-                            r.start
-                        } else {
-                            t.cursor.saturating_sub(1)
-                        };
-                        t.move_to(k, modifiers.shift);
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::ArrowRight,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        let k = if modifiers.command {
-                            t.line_edge(true)
-                        } else if let Some(r) = t.selection().filter(|_| !modifiers.shift) {
-                            r.end
-                        } else {
-                            t.cursor + 1
-                        };
-                        t.move_to(k, modifiers.shift);
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::Home,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        t.move_to(t.line_edge(false), modifiers.shift);
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::End,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        t.move_to(t.line_edge(true), modifiers.shift);
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::ArrowUp,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        line_step -= 1;
-                        shift_lines = modifiers.shift;
-                        false
-                    }
-                    egui::Event::Key {
-                        key: egui::Key::ArrowDown,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        line_step += 1;
-                        shift_lines = modifiers.shift;
-                        false
-                    }
-                    egui::Event::Key { .. } => false,
-                    _ => true,
-                }
-            });
+                });
             });
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
@@ -1390,8 +1430,28 @@ impl Studio {
             ctx.copy_text(s);
             self.status = tr("Copied.").into();
         }
-        if changed && let Some(spec) = self.doc.lettering(i) {
+        let mut sync_doc = false;
+        if changed {
+            if t.text != before.text {
+                t.undo.push(before);
+                t.redo.clear();
+            }
             t.placeholder = false;
+            sync_doc = true;
+        } else if let Some(redo) = hist {
+            let target = if redo { t.redo.pop() } else { t.undo.pop() };
+            if let Some(s) = target {
+                let cur = t.snapshot();
+                if redo {
+                    t.undo.push(cur);
+                } else {
+                    t.redo.push(cur);
+                }
+                t.restore(s);
+                sync_doc = true;
+            }
+        }
+        if sync_doc && let Some(spec) = self.doc.lettering(i) {
             // Everything deleted (or whitespace-only): the letters stay in the
             // document (a text element with no visible glyphs would have no
             // outline, and vanish) but are hidden; just the frame and caret show.
@@ -2918,5 +2978,111 @@ mod editing_tests {
         h.run_steps(2);
         assert!(h.state().lettering.typing.is_none());
         assert_eq!(texts(&h), ["  Hi"]);
+    }
+
+    #[test]
+    fn tab_while_typing_keeps_accepting_canvas_text() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hi");
+        h.key_press(Key::Tab);
+        h.run_steps(2);
+        type_text(&mut h, "abc");
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["Hiabc"]);
+    }
+
+    #[test]
+    fn whitespace_typing_carets_arrows_delete_and_undo_redo() {
+        let (mut h, _) = placed();
+        // Type "A   B   " then "C" after trailing spaces.
+        type_text(&mut h, "A   B   ");
+        assert_eq!(texts(&h), ["A   B   "]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 8);
+        type_text(&mut h, "C");
+        assert_eq!(texts(&h), ["A   B   C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 9);
+
+        // Arrow navigation around spaces.
+        for _ in 0..4 {
+            h.key_press(Key::ArrowLeft);
+            h.run_steps(1);
+        }
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 5);
+        for _ in 0..2 {
+            h.key_press(Key::ArrowRight);
+            h.run_steps(1);
+        }
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 7);
+
+        // Backspace and Delete around spaces.
+        h.key_press(Key::Backspace);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["A   B  C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 6);
+
+        h.key_press(Key::Delete);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["A   B C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 6);
+
+        // Shift+ArrowLeft selects the space at 5..6.
+        h.key_press_modifiers(eframe::egui::Modifiers::SHIFT, Key::ArrowLeft);
+        h.run_steps(2);
+        let t = h.state().lettering.typing.as_ref().unwrap();
+        assert_eq!(t.selection(), Some(5..6));
+
+        // Extra idle frames must not create extra undo entries.
+        h.run_steps(4);
+
+        // Undo (Ctrl/Cmd+Z) and Redo (Ctrl/Cmd+Shift+Z) restore exact text and cursor.
+        h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Z);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["A   B  C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 6);
+
+        h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Z);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["A   B   C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 7);
+
+        h.key_press_modifiers(
+            eframe::egui::Modifiers::COMMAND | eframe::egui::Modifiers::SHIFT,
+            Key::Z,
+        );
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["A   B  C"]);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().cursor, 6);
+
+        // Finish typing, then document-level Undo/Redo works too.
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        assert!(h.state().lettering.typing.is_none());
+        assert_eq!(texts(&h), ["A   B  C"]);
+        assert!(h.state_mut().apply_history(crate::app::History::Undo));
+        assert!(texts(&h).is_empty());
+        assert!(h.state_mut().apply_history(crate::app::History::Redo));
+        assert_eq!(texts(&h), ["A   B  C"]);
+    }
+
+    #[test]
+    fn leading_spaces_render_and_undo_cleanly() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "   A");
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["   A"]);
+        // Undo the 'A': back to whitespace-only ("   "), hidden from canvas.
+        h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Z);
+        h.run_steps(2);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "   "
+        );
+        // Redo restores "   A".
+        h.key_press_modifiers(
+            eframe::egui::Modifiers::COMMAND | eframe::egui::Modifiers::SHIFT,
+            Key::Z,
+        );
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["   A"]);
     }
 }

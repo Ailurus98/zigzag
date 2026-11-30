@@ -269,17 +269,57 @@ mod tests {
     }
 
     #[test]
-    fn multiple_and_trailing_spaces_advance_the_caret() {
-        let (d1, i1) = doc_with("A B", TextSpec::default());
-        let (d3, i3) = doc_with("A   B", TextSpec::default());
-        let w1 = d1.carets(i1).at[3].0.x - d1.carets(i1).at[0].0.x;
-        let w3 = d3.carets(i3).at[5].0.x - d3.carets(i3).at[0].0.x;
-        assert!(w3 > w1 + 20.0, "3 spaces ({w3}) should be wider than 1 ({w1})");
+    fn whitespace_rendering_xml_roundtrip_and_carets() {
+        let cases = [
+            "A B",
+            "A  B",
+            "A   B",
+            "A     B",
+            "   A",
+            "A   ",
+            "A   B   C",
+        ];
+        for text in cases {
+            let (d, i) = doc_with(text, TextSpec::default());
+            // XML serialization + deserialization preserves every space.
+            assert_eq!(d.lettering(i).unwrap().text, text, "round-trip for {text:?}");
+            // Every character (including every space) has a caret that advances.
+            let c = d.carets(i);
+            assert_eq!(c.at.len(), text.chars().count() + 1, "carets for {text:?}");
+            for (k, w) in c.at.windows(2).enumerate() {
+                assert!(
+                    w[1].0.x > w[0].0.x + 1.0,
+                    "{text:?}: caret {k} -> {} did not advance: {:?} -> {:?}",
+                    k + 1,
+                    w[0].0,
+                    w[1].0
+                );
+            }
+        }
 
-        let (dm, im) = doc_with("m  ", TextSpec::default());
-        let c = dm.carets(im);
-        assert_eq!(c.at.len(), 4);
-        assert!(c.at[2].0.x > c.at[1].0.x + 5.0, "first trailing space: {:?}", c.at);
-        assert!(c.at[3].0.x > c.at[2].0.x + 5.0, "second trailing space: {:?}", c.at);
+        // Consecutive spaces increase the rendered width monotonically.
+        let width_of = |s: &str| {
+            let (d, i) = doc_with(s, TextSpec::default());
+            let c = d.carets(i);
+            c.at.last().unwrap().0.x - c.at.first().unwrap().0.x
+        };
+        let w1 = width_of("A B");
+        let w2 = width_of("A  B");
+        let w3 = width_of("A   B");
+        let w5 = width_of("A     B");
+        assert!(w2 > w1 + 5.0, "w2={w2} vs w1={w1}");
+        assert!(w3 > w2 + 5.0, "w3={w3} vs w2={w2}");
+        assert!(w5 > w3 + 10.0, "w5={w5} vs w3={w3}");
+
+        // Leading spaces produce 3 space glyphs before 'A' and shift 'A's glyph right of caret 0.
+        let (dl, il) = doc_with("   A", TextSpec::default());
+        let gl = dl.glyph_boxes(il);
+        assert_eq!(gl.len(), 4);
+        assert!(
+            gl[3].left.0.x > gl[0].left.0.x + 15.0,
+            "leading spaces should advance to A: {:?} -> {:?}",
+            gl[0].left.0,
+            gl[3].left.0
+        );
     }
 }
