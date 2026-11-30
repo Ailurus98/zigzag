@@ -1261,6 +1261,15 @@ impl Studio {
                             false
                         }
                         egui::Event::Key {
+                            key: egui::Key::Y,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } if modifiers.command => {
+                            hist = Some(true); // Ctrl+Y = redo
+                            false
+                        }
+                        egui::Event::Key {
                             key: egui::Key::Backspace,
                             pressed: true,
                             modifiers,
@@ -3084,5 +3093,117 @@ mod editing_tests {
         );
         h.run_steps(2);
         assert_eq!(texts(&h), ["   A"]);
+    }
+
+    #[test]
+    fn repeated_tab_while_typing_keeps_typing_on_canvas() {
+        // The exact sequence from the bug report: click, type, Tab, type, Tab,
+        // type, Tab, type — all characters must land on the canvas.
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hi");
+        h.run_steps(1);
+
+        // One Tab followed by typing.
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        type_text(&mut h, "abc");
+        h.run_steps(1);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "Hiabc",
+            "text lost after first Tab"
+        );
+
+        // Two consecutive Tabs followed by typing.
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        type_text(&mut h, "xyz");
+        h.run_steps(1);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "Hiabcxyz",
+            "text lost after two consecutive Tabs"
+        );
+
+        // Three more Tabs followed by typing.
+        for _ in 0..3 {
+            h.key_press(Key::Tab);
+            h.run_steps(1);
+        }
+        type_text(&mut h, "123");
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["Hiabcxyz123"]);
+
+        // Focus never landed on a TextEdit during any of that.
+        assert!(
+            !h.ctx.text_edit_focused(),
+            "a TextEdit stole focus from the canvas"
+        );
+    }
+
+    #[test]
+    fn alternating_typing_and_tabs() {
+        // Type a character, Tab, type a character, Tab, … — the full
+        // text must appear unbroken.
+        let (mut h, _) = placed();
+        for (ch, do_tab) in [("A", true), ("B", true), ("C", true), ("D", false)] {
+            type_text(&mut h, ch);
+            h.run_steps(1);
+            if do_tab {
+                h.key_press(Key::Tab);
+                h.run_steps(1);
+            }
+        }
+        h.run_steps(2);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "ABCD"
+        );
+    }
+
+    #[test]
+    fn ctrl_y_redoes_while_typing() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hello");
+        h.run_steps(1);
+        // Undo the last typed character.
+        h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Z);
+        h.run_steps(2);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "Hell"
+        );
+        // Redo with Ctrl+Y (the Windows shortcut).
+        h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, Key::Y);
+        h.run_steps(2);
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "Hello"
+        );
+    }
+
+    #[test]
+    fn tab_navigates_ui_controls_when_not_typing() {
+        // After finishing canvas typing with Escape, normal Tab navigation
+        // between UI controls must work as usual.
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hi");
+        h.run_steps(1);
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        assert!(h.state().lettering.typing.is_none());
+
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        let first = h.ctx.memory(|m| m.focused());
+        assert!(first.is_some(), "Tab should focus a UI control");
+
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        let second = h.ctx.memory(|m| m.focused());
+        assert!(second.is_some(), "second Tab should focus a UI control");
+        assert_ne!(first, second, "Tab should advance focus to the next UI control");
     }
 }

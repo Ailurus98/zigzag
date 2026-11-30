@@ -3120,6 +3120,7 @@ impl Studio {
     }
 
     fn canvas(&mut self, ui: &mut egui::Ui) {
+        let was_typing = self.lettering.typing.is_some();
         let (mut resp, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
         // (Two fingers on a touch screen move the view, and the tools see
         // none of it.)
@@ -3716,6 +3717,31 @@ impl Studio {
             crate::view_tools::draw_grid_labels(&painter, rect, &self.view);
         }
         self.view_tools_canvas(ui, &resp, &painter, rect);
+        if self.lettering.typing.is_some() {
+            // Keep keyboard focus on the canvas while typing so Tab and arrow
+            // keys do not walk focus into other UI controls (e.g. a panel TextEdit).
+            if !was_typing
+                || resp.clicked()
+                || resp.drag_started_by(egui::PointerButton::Primary)
+            {
+                resp.request_focus();
+            }
+            if resp.has_focus() {
+                ctx.memory_mut(|m| {
+                    m.set_focus_lock_filter(
+                        resp.id,
+                        egui::EventFilter {
+                            tab: true,
+                            horizontal_arrows: true,
+                            vertical_arrows: true,
+                            escape: true,
+                        },
+                    );
+                });
+            }
+        } else if resp.has_focus() {
+            resp.surrender_focus();
+        }
         self.draw_markers(&painter, rect);
         self.draw_snap(&painter, rect);
         self.isolation_bar(&ctx, ui.make_persistent_id("isolation-bar"), rect);
