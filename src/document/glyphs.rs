@@ -284,4 +284,63 @@ mod tests {
         assert_eq!(c2.at, c.at);
         assert_eq!(b2, d.glyph_boxes(i));
     }
+
+    #[test]
+    fn whitespace_rendering_xml_roundtrip_and_carets() {
+        let cases = [
+            "A B",
+            "A  B",
+            "A   B",
+            "A     B",
+            "   A",
+            "A   ",
+            "A   B   C",
+        ];
+        for text in cases {
+            let (d, i) = doc_with(text, TextSpec::default());
+            // XML serialization + deserialization preserves every space.
+            assert_eq!(
+                d.lettering(i).unwrap().text,
+                text,
+                "round-trip for {text:?}"
+            );
+            // Every character (including every space) has a caret that advances.
+            let c = d.carets(i);
+            assert_eq!(c.at.len(), text.chars().count() + 1, "carets for {text:?}");
+            for (k, w) in c.at.windows(2).enumerate() {
+                assert!(
+                    w[1].0.x > w[0].0.x + 1.0,
+                    "{text:?}: caret {k} -> {} did not advance: {:?} -> {:?}",
+                    k + 1,
+                    w[0].0,
+                    w[1].0
+                );
+            }
+        }
+
+        // Consecutive spaces increase the rendered width monotonically.
+        let width_of = |s: &str| {
+            let (d, i) = doc_with(s, TextSpec::default());
+            let c = d.carets(i);
+            c.at.last().unwrap().0.x - c.at.first().unwrap().0.x
+        };
+        let w1 = width_of("A B");
+        let w2 = width_of("A  B");
+        let w3 = width_of("A   B");
+        let w5 = width_of("A     B");
+        assert!(w2 > w1 + 5.0, "w2={w2} vs w1={w1}");
+        assert!(w3 > w2 + 5.0, "w3={w3} vs w2={w2}");
+        assert!(w5 > w3 + 10.0, "w5={w5} vs w3={w3}");
+
+        // Leading spaces produce 3 space glyphs before 'A' and shift 'A's glyph right of caret 0.
+        let (dl, il) = doc_with("   A", TextSpec::default());
+        let gl = dl.glyph_boxes(il);
+        assert_eq!(gl.len(), 4);
+        assert!(
+            gl[3].left.0.x > gl[0].left.0.x + 15.0,
+            "leading spaces should advance to A: {:?} -> {:?}",
+            gl[0].left.0,
+            gl[3].left.0
+        );
+    }
 }
