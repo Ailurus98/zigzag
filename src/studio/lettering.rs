@@ -54,6 +54,7 @@ pub struct Typing {
     /// The text as laid out (caret lines and glyph boxes), for the
     /// document revision it was computed from.
     pub layout: Option<(u64, Layout)>,
+    preserve_space: bool,
     undo: std::collections::VecDeque<TypingEdit>,
     redo: Vec<TypingEdit>,
 }
@@ -66,6 +67,7 @@ struct TypingEdit {
     cursor: usize,
     anchor: Option<usize>,
     placeholder: bool,
+    preserve_space: bool,
 }
 
 /// The laid-out text: carets between the letters and the letters' boxes.
@@ -88,6 +90,7 @@ impl Typing {
             anchor: None,
             dragging: false,
             layout: None,
+            preserve_space: true,
             undo: Default::default(),
             redo: Vec::new(),
         }
@@ -101,11 +104,13 @@ impl Typing {
             cursor: self.cursor,
             anchor: self.anchor,
             placeholder: self.placeholder,
+            preserve_space: self.preserve_space,
         };
         self.text.replace_range(edit.bytes, &edit.replacement);
         self.cursor = edit.cursor;
         self.anchor = edit.anchor;
         self.placeholder = edit.placeholder;
+        self.preserve_space = edit.preserve_space;
         inverse
     }
 
@@ -113,8 +118,11 @@ impl Typing {
         if chars.is_empty() && text.is_empty() {
             return false;
         }
+        let bytes = self.byte(chars.start)..self.byte(chars.end);
+        let preserve_space = self.preserve_space || self.text[bytes.clone()] != *text;
         let edit = TypingEdit {
-            bytes: self.byte(chars.start)..self.byte(chars.end),
+            bytes,
+            preserve_space,
             replacement: text.to_owned(),
             cursor: chars.start + text.chars().count(),
             anchor: None,
@@ -1166,6 +1174,7 @@ impl Studio {
         let uid = self.doc.shapes[i].uid;
         let n = spec.text.chars().count();
         let mut t = Typing::new(uid, spec.text, n, false);
+        t.preserve_space = spec.preserve_space;
         if let Some(k) = t.carets(&self.doc, i).nearest(p) {
             t.cursor = k.min(n);
         }
@@ -1483,18 +1492,17 @@ impl Studio {
             ctx.copy_text(s);
             self.status = tr("Copied.").into();
         }
-        if changed && let Some(spec) = self.doc.lettering(i) {
+        if changed {
             // Everything deleted, or only spaces typed: the letters stay in
             // the document (a text element with no letters would have no
             // outline, and vanish) but are hidden; just the frame and caret
             // show.
             if !t.text.trim().is_empty() {
-                let new = TextSpec {
-                    text: t.text.clone(),
-                    ..spec
-                };
-                // Live: no undo step per keystroke (one at the end).
-                if self.doc.set_lettering(i, &new).is_ok() {
+                if self
+                    .doc
+                    .set_typing_text(i, &t.text, t.preserve_space)
+                    .is_ok()
+                {
                     self.dirty = true;
                     self.modified = true;
                 }
@@ -2464,6 +2472,39 @@ mod editing_tests {
         click(&mut h, at);
         assert_eq!(texts(&h), ["Text"]);
         (h, at)
+    }
+
+    #[test]
+    fn undo_restores_legacy_spacing_and_letter_trims() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "A  B");
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        let studio = h.state_mut();
+        let mut spec = studio.doc.lettering(0).unwrap();
+        spec.preserve_space = false;
+        studio.doc.set_lettering(0, &spec).unwrap();
+        studio.doc.shapes[0].params.letters = Some(vec![(2, zigzag::params::Link::Trim)]);
+        studio.edit_text_at(0, P::default());
+        h.key_press(Key::End);
+        h.run_steps(1);
+        h.key_press(Key::Tab);
+        h.run_steps(2);
+        let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+        for (key, expected, preserve, trim) in
+            [(Key::Z, "A  B", false, 2), (Key::Y, "A  B ", true, 3)]
+        {
+            h.key_press_modifiers(ctrl, key);
+            h.run_steps(2);
+            let doc = &h.state().doc;
+            let spec = doc.lettering(0).unwrap();
+            assert_eq!(spec.text, expected);
+            assert_eq!(spec.preserve_space, preserve);
+            assert_eq!(
+                doc.shapes[0].params.letters,
+                Some(vec![(trim, zigzag::params::Link::Trim)])
+            );
+        }
     }
 
     #[test]

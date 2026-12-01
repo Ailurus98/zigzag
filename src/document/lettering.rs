@@ -897,7 +897,34 @@ impl Document {
 
     /// Re-set lettering with new settings, keeping its place, transform and id.
     pub fn set_lettering(&mut self, index: usize, spec: &TextSpec) -> Result<()> {
+        if !spec.preserve_space
+            && self
+                .lettering(index)
+                .is_some_and(|old| old.text != spec.text)
+        {
+            let edited = TextSpec {
+                preserve_space: true,
+                ..spec.clone()
+            };
+            return self.set_lettering_placed(index, &edited, None);
+        }
         self.set_lettering_placed(index, spec, None)
+    }
+
+    /// Apply the text and spacing mode recorded by an active editing session.
+    /// Undoing the first edit of legacy text must restore its collapsed layout.
+    pub fn set_typing_text(
+        &mut self,
+        index: usize,
+        text: &str,
+        preserve_space: bool,
+    ) -> Result<()> {
+        let mut spec = self
+            .lettering(index)
+            .ok_or_else(|| anyhow!("no lettering at {index}"))?;
+        spec.text = text.to_owned();
+        spec.preserve_space = preserve_space;
+        self.set_lettering_placed(index, &spec, None)
     }
 
     /// Lettering scaled as a shape (by its frame's handles, the Scale tool)
@@ -1143,14 +1170,6 @@ impl Document {
         } else {
             Vec::new()
         };
-        let mut effective = spec.clone();
-        // Spaces are kept once the text itself is edited. Older text that
-        // was set with its spaces collapsed stays so through other edits
-        // (a size, a font, a move) until its characters change.
-        if old.as_ref().is_some_and(|o| o.text != spec.text) {
-            effective.preserve_space = true;
-        }
-        let spec = &effective;
         if self.try_set_lettering_incremental(index, spec, placed)? {
             self.remap_letter_links(index, old_text, &old_boxes);
             return Ok(());
