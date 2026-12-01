@@ -629,11 +629,11 @@ impl TextSpec {
             // Trailing spaces count in the text's width, which the anchor
             // measures; move the whole line along the path by them (half of
             // them when centered).
-            let offset =
-                offset + shifts.first().copied().unwrap_or(0.0) / self.baseline_length_mm() * 100.0;
+            let offset = offset.clamp(0.0, 100.0)
+                + shifts.first().copied().unwrap_or(0.0) / self.baseline_length_mm() * 100.0;
             return format!(
                 "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
-                n(offset.clamp(0.0, 100.0)),
+                n(offset),
                 body(&text)
             );
         }
@@ -679,7 +679,7 @@ impl TextSpec {
             offset + shifts.first().copied().unwrap_or(0.0) / self.baseline_length_mm() * 100.0;
         format!(
             "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
-            n(offset.clamp(0.0, 100.0)),
+            n(offset),
             body(&text)
         )
     }
@@ -922,8 +922,8 @@ impl Document {
                 for at in line_start + len - n..line_start + len {
                     if let Some(b) = boxes.iter().find(|b| b.chars.start == at) {
                         w += b.advance_mm;
-                        // usvg adds tracking between glyphs, not after the last.
-                        if at + 1 < line_start + len {
+                        // Each appended space adds a gap from its predecessor.
+                        if at > line_start {
                             w += spec.spacing_mm;
                         }
                     }
@@ -2491,6 +2491,48 @@ mod tests {
                 "{align:?}: the trailing spaces' carets: {:?} vs {b:?}",
                 c.at.last().unwrap()
             );
+        }
+    }
+
+    #[test]
+    fn editing_trailing_spaces_keeps_existing_glyphs_in_place() {
+        let path = vec![crate::bezier::SubPath {
+            anchors: vec![
+                crate::bezier::Anchor::corner(P::new(-400.0, 0.0)),
+                crate::bezier::Anchor::corner(P::new(400.0, 0.0)),
+            ],
+            closed: false,
+        }];
+        for align in [Align::Center, Align::Right] {
+            for (arc_mm, path) in [
+                (0.0, None), (25.0, None), (-25.0, None), (0.0, Some(path.clone())),
+            ] {
+                let mut d = Document::empty();
+                let mut spec = TextSpec {
+                    text: "WAVE".into(),
+                    size_mm: 6.0,
+                    spacing_mm: 2.0,
+                    align,
+                    arc_mm,
+                    path,
+                    path_offset: if align == Align::Right { 1.0 } else { 0.5 },
+                    ..TextSpec::default()
+                };
+                let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+                let original = d.glyph_boxes(i);
+                assert_eq!(original.len(), 4);
+                for _ in 0..3 {
+                    spec.text.push(' ');
+                    d.set_lettering(i, &spec).unwrap();
+                    let boxes = d.glyph_boxes(i);
+                    for (k, glyph) in original.iter().enumerate() {
+                        assert!(
+                            glyph.left_mid().dist(boxes[k].left_mid()) < 0.2,
+                            "{align:?} arc={arc_mm} text={:?} glyph {k} moved", spec.text
+                        );
+                    }
+                }
+            }
         }
     }
 

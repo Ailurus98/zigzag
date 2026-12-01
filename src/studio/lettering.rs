@@ -54,6 +54,16 @@ pub struct Typing {
     /// The text as laid out (caret lines and glyph boxes), for the
     /// document revision it was computed from.
     pub layout: Option<(u64, Layout)>,
+    undo: std::collections::VecDeque<TypingSnapshot>,
+    redo: Vec<TypingSnapshot>,
+}
+
+#[derive(Clone, Debug)]
+struct TypingSnapshot {
+    text: String,
+    cursor: usize,
+    anchor: Option<usize>,
+    placeholder: bool,
 }
 
 /// The laid-out text: carets between the letters and the letters' boxes.
@@ -76,7 +86,56 @@ impl Typing {
             anchor: None,
             dragging: false,
             layout: None,
+            undo: Default::default(),
+            redo: Vec::new(),
         }
+    }
+
+    fn snapshot(&self) -> TypingSnapshot {
+        TypingSnapshot {
+            text: self.text.clone(),
+            cursor: self.cursor,
+            anchor: self.anchor,
+            placeholder: self.placeholder,
+        }
+    }
+
+    fn edit(&mut self, change: impl FnOnce(&mut Self)) -> bool {
+        let before = self.snapshot();
+        change(self);
+        if before.text == self.text && before.cursor == self.cursor && before.anchor == self.anchor
+        {
+            return false;
+        }
+        if self.undo.len() == 100 {
+            self.undo.pop_front();
+        }
+        self.undo.push_back(before);
+        self.redo.clear();
+        self.placeholder = false;
+        true
+    }
+
+    fn typing_history(&mut self, redo: bool) -> bool {
+        let previous = if redo {
+            self.redo.pop()
+        } else {
+            self.undo.pop_back()
+        };
+        let Some(previous) = previous else {
+            return false;
+        };
+        let current = self.snapshot();
+        if redo {
+            self.undo.push_back(current);
+        } else {
+            self.redo.push(current);
+        }
+        self.text = previous.text;
+        self.cursor = previous.cursor;
+        self.anchor = previous.anchor;
+        self.placeholder = previous.placeholder;
+        true
     }
 
     fn len(&self) -> usize {
@@ -1205,13 +1264,11 @@ impl Studio {
             input.events.retain(|ev| {
                 match ev {
                     egui::Event::Text(s) => {
-                        t.insert(s);
-                        changed = true;
+                        changed |= t.edit(|t| t.insert(s));
                         false
                     }
                     egui::Event::Paste(s) => {
-                        t.insert(s);
-                        changed = true;
+                        changed |= t.edit(|t| t.insert(s));
                         false
                     }
                     egui::Event::Copy => {
@@ -1223,8 +1280,9 @@ impl Studio {
                     egui::Event::Cut => {
                         if t.selection().is_some() {
                             copied = Some(t.selected_text());
-                            t.delete_selection();
-                            changed = true;
+                            changed |= t.edit(|t| {
+                                t.delete_selection();
+                            });
                         }
                         false
                     }
@@ -1238,13 +1296,34 @@ impl Studio {
                         false
                     }
                     egui::Event::Key {
+                        key: egui::Key::Z,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command && !modifiers.alt => {
+                        changed |= t.typing_history(modifiers.shift);
+                        false
+                    }
+                    egui::Event::Key {
+                        key: egui::Key::Y,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.ctrl
+                        && !modifiers.alt
+                        && !modifiers.shift
+                        && !modifiers.mac_cmd =>
+                    {
+                        changed |= t.typing_history(true);
+                        false
+                    }
+                    egui::Event::Key {
                         key: egui::Key::Backspace,
                         pressed: true,
                         modifiers,
                         ..
                     } => {
-                        t.backspace(modifiers.alt || modifiers.command);
-                        changed = true;
+                        changed |= t.edit(|t| t.backspace(modifiers.alt || modifiers.command));
                         false
                     }
                     egui::Event::Key {
@@ -1252,8 +1331,7 @@ impl Studio {
                         pressed: true,
                         ..
                     } => {
-                        t.delete_forward();
-                        changed = true;
+                        changed |= t.edit(|t| t.delete_forward());
                         false
                     }
                     egui::Event::Key {
@@ -1261,8 +1339,7 @@ impl Studio {
                         pressed: true,
                         ..
                     } => {
-                        t.insert("\n");
-                        changed = true;
+                        changed |= t.edit(|t| t.insert("\n"));
                         false
                     }
                     egui::Event::Key {
@@ -1371,8 +1448,7 @@ impl Studio {
                         modifiers,
                         ..
                     } if !modifiers.any() => {
-                        t.insert(" ");
-                        changed = true;
+                        changed |= t.edit(|t| t.insert(" "));
                         false
                     }
                     egui::Event::Key { .. } => false,
@@ -1421,7 +1497,6 @@ impl Studio {
             self.status = tr("Copied.").into();
         }
         if changed && let Some(spec) = self.doc.lettering(i) {
-            t.placeholder = false;
             // Everything deleted, or only spaces typed: the letters stay in
             // the document (a text element with no letters would have no
             // outline, and vanish) but are hidden; just the frame and caret
@@ -2977,6 +3052,20 @@ mod editing_tests {
             h.state().lettering.typing.as_ref().unwrap().text,
             "Hi abc  "
         );
+        let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+        for (key, text) in [
+            (Key::Z, "Hi abc "),
+            (Key::Z, "Hi abc"),
+            (Key::Y, "Hi abc "),
+            (Key::Y, "Hi abc  "),
+        ] {
+            h.key_press_modifiers(ctrl, key);
+            h.run_steps(2);
+            let t = h.state().lettering.typing.as_ref().unwrap();
+            assert_eq!(t.text, text);
+            assert_eq!(t.cursor, text.chars().count());
+            assert_eq!(texts(&h), [text]);
+        }
         h.key_press(Key::Escape);
         h.run_steps(2);
         assert_eq!(texts(&h), ["Hi abc  "]);
