@@ -1361,6 +1361,20 @@ impl Studio {
                         shift_lines = modifiers.shift;
                         false
                     }
+                    // Tab types a space: the layout treats a tab as one, so
+                    // it shows and measures as a space, and the caret moves
+                    // past it. Shift+Tab and the command keys' Tab keep
+                    // their meanings (focus, the tabs).
+                    egui::Event::Key {
+                        key: egui::Key::Tab,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if !modifiers.any() => {
+                        t.insert(" ");
+                        changed = true;
+                        false
+                    }
                     egui::Event::Key { .. } => false,
                     _ => true,
                 }
@@ -2940,14 +2954,32 @@ mod editing_tests {
     }
 
     #[test]
-    fn tab_while_typing_on_the_canvas_doesnt_take_the_typing_away() {
+    fn tab_while_typing_on_the_canvas_types_a_space() {
         let (mut h, _) = placed();
         type_text(&mut h, "Hi");
         h.run_steps(2);
         h.key_press(Key::Tab);
         h.run_steps(2);
+        // One regular space, with the caret after it.
+        {
+            let t = h.state().lettering.typing.as_ref().unwrap();
+            assert_eq!(t.text, "Hi ");
+            assert_eq!(t.cursor, 3);
+        }
         type_text(&mut h, "abc");
         h.run_steps(2);
-        assert_eq!(texts(&h), ["Hiabc"]);
+        assert_eq!(texts(&h), ["Hi abc"]);
+        // Repeated Tab presses type repeated spaces.
+        h.key_press(Key::Tab);
+        h.key_press(Key::Tab);
+        h.run_steps(2);
+        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "Hi abc  ");
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["Hi abc  "]);
+        // Tab outside the editor is not text.
+        h.key_press(Key::Tab);
+        h.run_steps(2);
+        assert_eq!(texts(&h), ["Hi abc  "]);
     }
 }

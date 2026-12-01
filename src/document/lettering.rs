@@ -107,6 +107,10 @@ impl Case {
 pub struct TextSpec {
     /// The text; newlines make lines.
     pub text: String,
+    /// Whether the spaces in `text` are kept as laid out (`xml:space` is
+    /// `preserve`). Older text was set with its spaces collapsed; it stays
+    /// that way until the text itself is edited.
+    pub preserve_space: bool,
     pub font: String,
     /// Height of capital letters, mm.
     pub size_mm: f64,
@@ -148,6 +152,7 @@ impl Default for TextSpec {
     fn default() -> Self {
         TextSpec {
             text: "Text".into(),
+            preserve_space: true,
             font: default_font(),
             size_mm: 8.0,
             spacing_mm: 0.4,
@@ -477,6 +482,7 @@ impl TextSpec {
     fn parse_data(v: &str, text: String, color: [u8; 3], kind: Kind) -> TextSpec {
         let mut s = TextSpec {
             text,
+            preserve_space: true,
             font: String::new(),
             size_mm: 8.0,
             spacing_mm: 0.4,
@@ -546,8 +552,16 @@ impl TextSpec {
     }
 
     /// The `<text>` element (plus its baseline path, if any), in mm around
-    /// the origin.
-    fn element(&self, id: &str, arc_id: &str, transform: Option<&str>) -> String {
+    /// the origin. `shifts` moves each line along its baseline by that many
+    /// mm: trailing spaces are laid out but kept out of the alignment.
+    fn element(
+        &self,
+        id: &str,
+        arc_id: &str,
+        transform: Option<&str>,
+        preserve_space: bool,
+        shifts: &[f64],
+    ) -> String {
         let n = crate::params::fmt_num;
         let font_size = self.size_mm / cap_ratio(self);
         let fill = format!(
@@ -572,8 +586,13 @@ impl TextSpec {
                 .join(" ")
             ),
         };
+        let space = if preserve_space {
+            " xml:space=\"preserve\""
+        } else {
+            ""
+        };
         let common = format!(
-            "id=\"{}\"{t} xml:space=\"preserve\" data-tl-lettering=\"{}\" {} font-size=\"{}\" letter-spacing=\"{}\"{} fill=\"{fill}\" text-anchor=\"{}\"",
+            "id=\"{}\"{t}{space} data-tl-lettering=\"{}\" {} font-size=\"{}\" letter-spacing=\"{}\"{} fill=\"{fill}\" text-anchor=\"{}\"",
             xml_escape(id),
             xml_escape(&self.data_attr()),
             font_attrs(self),
@@ -607,6 +626,11 @@ impl TextSpec {
                 Align::Center => 50.0 + (self.path_offset - 0.5) * 100.0,
                 Align::Right => 100.0 - (1.0 - self.path_offset) * 100.0,
             };
+            // Trailing spaces count in the text's width, which the anchor
+            // measures; move the whole line along the path by them (half of
+            // them when centered).
+            let offset =
+                offset + shifts.first().copied().unwrap_or(0.0) / self.baseline_length_mm() * 100.0;
             return format!(
                 "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
                 n(offset.clamp(0.0, 100.0)),
@@ -628,6 +652,10 @@ impl TextSpec {
                 .enumerate()
                 .map(|(k, l)| {
                     let y = self.size_mm / 2.0 - total / 2.0 + k as f64 * step;
+                    // Trailing spaces count in the line's width, which the
+                    // anchor measures; shift the line by them (half of them
+                    // when centered) so the letters stay aligned.
+                    let x = x + shifts.get(k).copied().unwrap_or(0.0);
                     format!("<tspan x=\"{}\" y=\"{}\">{}</tspan>", n(x), n(y), body(l))
                 })
                 .collect();
@@ -647,11 +675,31 @@ impl TextSpec {
             Align::Center => 50.0,
             Align::Right => 100.0,
         };
+        let offset =
+            offset + shifts.first().copied().unwrap_or(0.0) / self.baseline_length_mm() * 100.0;
         format!(
             "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
-            n(offset),
+            n(offset.clamp(0.0, 100.0)),
             body(&text)
         )
+    }
+
+    /// The baseline's length in mm: the path's, or the arc's.
+    fn baseline_length_mm(&self) -> f64 {
+        let len = match &self.path {
+            Some(path) => {
+                let mut len = 0.0;
+                for sp in path {
+                    for (a, b) in sp.segments() {
+                        let pts = crate::bezier::sample(&sp.cubic(a, b), 32);
+                        len += pts.windows(2).map(|w| w[0].dist(w[1])).sum::<f64>();
+                    }
+                }
+                len / 10.0
+            }
+            None => std::f64::consts::PI * self.arc_mm.abs(),
+        };
+        len.max(1e-6)
     }
 }
 
@@ -738,7 +786,9 @@ impl Document {
             self.next_group += 1;
         }
         let n = self.next_group;
-        let el = spec.element(&id, &format!("tl-arc-{n}"), None);
+        // (New text keeps its spaces as typed.)
+        let shifts = self.alignment_shifts(spec, true);
+        let el = spec.element(&id, &format!("tl-arc-{n}"), None, true, &shifts);
         let group = format!(
             "<g id=\"tl-lettering-{n}\" transform=\"matrix({} {} {} {} {} {})\">{el}</g>\n",
             m[0], m[1], m[2], m[3], m[4], m[5]
@@ -827,6 +877,66 @@ impl Document {
                 && n.attribute("id") == Some(s.id.as_str())
         })?;
         lettering_of(n, s)
+    }
+
+    /// How far to move each line along its baseline so trailing spaces
+    /// stay out of `text-anchor` alignment: half their width when centered,
+    /// all of it when right-aligned, none when left. Empty (zeros) when the
+    /// spaces aren't preserved or there are none at a line's end.
+    fn alignment_shifts(&self, spec: &TextSpec, preserve_space: bool) -> Vec<f64> {
+        let lines: Vec<&str> = spec.text.split('\n').collect();
+        let mut shifts = vec![0.0; lines.len()];
+        if !preserve_space || spec.align == Align::Left {
+            return shifts;
+        }
+        let trailing = |line: &str| {
+            line.chars()
+                .rev()
+                .take_while(|c| matches!(c, ' ' | '\t' | '\r'))
+                .count()
+        };
+        if lines.iter().all(|l| trailing(l) == 0) {
+            return shifts;
+        }
+        // Lay the text out once without shifts, and measure the trailing
+        // spaces as usvg did (its spacing skips the line's last glyph). A
+        // straight line measures the same advances as an arc or path, even
+        // where those hide glyphs that fall off their end.
+        let mut probe_spec = spec.clone();
+        probe_spec.path = None;
+        probe_spec.arc_mm = 0.0;
+        let el = probe_spec.element("tl-probe", "tl-arc-probe", None, preserve_space, &[]);
+        let probe = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">{el}</svg>"
+        );
+        let Ok((_, tree)) = svg::load_with_tree(probe.as_bytes()) else {
+            return shifts;
+        };
+        let boxes = Self::glyph_boxes_in(&tree, "tl-probe", &spec.text, P::default());
+        let mut line_start = 0usize;
+        for (k, line) in lines.iter().enumerate() {
+            let len = line.chars().count();
+            let n = trailing(line);
+            if n > 0 {
+                let mut w = 0.0;
+                for at in line_start + len - n..line_start + len {
+                    if let Some(b) = boxes.iter().find(|b| b.chars.start == at) {
+                        w += b.advance_mm;
+                        // usvg adds tracking between glyphs, not after the last.
+                        if at + 1 < line_start + len {
+                            w += spec.spacing_mm;
+                        }
+                    }
+                }
+                shifts[k] = match spec.align {
+                    Align::Center => w / 2.0,
+                    Align::Right => w,
+                    Align::Left => 0.0,
+                };
+            }
+            line_start += len + 1;
+        }
+        shifts
     }
 
     /// Re-set lettering with new settings, keeping its place, transform and id.
@@ -1014,7 +1124,14 @@ impl Document {
                     (format!("tl-arc-{ng}"), ng)
                 }
             };
-            let el = spec.element(&id, &arc_id, transform.as_deref());
+            let shifts = self.alignment_shifts(spec, spec.preserve_space);
+            let el = spec.element(
+                &id,
+                &arc_id,
+                transform.as_deref(),
+                spec.preserve_space,
+                &shifts,
+            );
             let mut mini = String::with_capacity(root_open.len() + el.len() + 128);
             mini.push_str(root_open);
             for &(open, _) in &ancestors {
@@ -1066,7 +1183,19 @@ impl Document {
         if spec.text.trim().is_empty() {
             bail!("lettering can't be empty; delete the object instead");
         }
+        let old = self.lettering(index);
+        let old_text = old.as_ref().map(|s| s.text.clone()).unwrap_or_default();
+        let old_boxes = self.glyph_boxes(index);
+        let mut effective = spec.clone();
+        // Spaces are kept once the text itself is edited. Older text that
+        // was set with its spaces collapsed stays so through other edits
+        // (a size, a font, a move) until its characters change.
+        if old.as_ref().is_some_and(|o| o.text != spec.text) {
+            effective.preserve_space = true;
+        }
+        let spec = &effective;
         if self.try_set_lettering_incremental(index, spec, placed)? {
+            self.remap_letter_links(index, &old_text, &old_boxes);
             return Ok(());
         }
         let uid = self
@@ -1128,7 +1257,14 @@ impl Document {
             format!("tl-arc-{}", self.next_group)
         });
         // Keep the stitch settings already in the id.
-        let el = spec.element(&id, &arc_id, transform.as_deref());
+        let shifts = self.alignment_shifts(spec, spec.preserve_space);
+        let el = spec.element(
+            &id,
+            &arc_id,
+            transform.as_deref(),
+            spec.preserve_space,
+            &shifts,
+        );
         drop(doc);
         let before = self.xml.clone();
         self.xml.replace_range(range, &el);
@@ -1137,15 +1273,37 @@ impl Document {
         // (Text the font draws nothing for has no outline, and its object
         // isn't there to give back: the document is put as it was, and
         // the caller told, instead of the text vanishing.)
-        let Some(s) = self.shapes.iter_mut().find(|s| s.uid == uid) else {
+        let Some(i) = self.shapes.iter().position(|s| s.uid == uid) else {
             self.xml = before;
             self.import(&map)?;
             bail!("the font draws nothing for that text");
         };
-        s.params.kind = Some(spec.kind);
-        s.color = spec.color;
-        s.paint = spec.color;
+        self.shapes[i].params.kind = Some(spec.kind);
+        self.shapes[i].color = spec.color;
+        self.shapes[i].paint = spec.color;
+        self.remap_letter_links(i, &old_text, &old_boxes);
         Ok(())
+    }
+
+    /// Keep each letter's cut/jump/run link on the same letter after the
+    /// text was laid out again (spaces now kept, characters typed).
+    fn remap_letter_links(
+        &mut self,
+        index: usize,
+        old_text: &str,
+        old_boxes: &[super::glyphs::GlyphBox],
+    ) {
+        let Some(links) = self
+            .shapes
+            .get_mut(index)
+            .and_then(|s| s.params.letters.take())
+        else {
+            return;
+        };
+        let new_text = self.lettering(index).map(|s| s.text).unwrap_or_default();
+        let new_boxes = self.glyph_boxes(index);
+        self.shapes[index].params.letters =
+            remap_letter_links(old_text, &new_text, old_boxes, &new_boxes, &links);
     }
 }
 
@@ -1183,6 +1341,58 @@ fn has_clip_path(n: roxmltree::Node) -> bool {
             .is_some_and(|s| s.to_ascii_lowercase().contains("clip-path"))
 }
 
+/// Re-key a text's letter links after its glyph layout changed. A link is
+/// kept on the character it was on (allowing for typing before it), and
+/// then on the glyph that shows that character now.
+fn remap_letter_links(
+    old_text: &str,
+    new_text: &str,
+    old_boxes: &[super::glyphs::GlyphBox],
+    new_boxes: &[super::glyphs::GlyphBox],
+    links: &[(usize, crate::params::Link)],
+) -> Option<Vec<(usize, crate::params::Link)>> {
+    let old: Vec<char> = old_text.chars().collect();
+    let new: Vec<char> = new_text.chars().collect();
+    let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let old_tail = old.len().saturating_sub(suffix);
+    let new_tail = new.len().saturating_sub(suffix);
+    let mut out: Vec<(usize, crate::params::Link)> = Vec::new();
+    for &(glyph, how) in links {
+        let Some(b) = old_boxes.get(glyph) else {
+            continue;
+        };
+        let at = b.chars.start;
+        // Where that character is in the new text: the same place before
+        // the edit, shifted with the tail after it, or clamped into the
+        // changed part in between.
+        let at = if at < prefix {
+            at
+        } else if at >= old_tail {
+            new_tail + (at - old_tail)
+        } else {
+            at.min(new.len().saturating_sub(1))
+        };
+        let Some(k) = new_boxes
+            .iter()
+            .position(|b| b.chars.contains(&at))
+            .or_else(|| new_boxes.iter().position(|b| b.chars.start >= at))
+        else {
+            continue;
+        };
+        if !out.iter().any(|(x, _)| *x == k) {
+            out.push((k, how));
+        }
+    }
+    out.sort_by_key(|(k, _)| *k);
+    (!out.is_empty()).then_some(out)
+}
+
 /// The lettering settings recorded on a `<text>` element (`s` is its shape).
 fn lettering_of(n: roxmltree::Node, s: &crate::svg::Shape) -> Option<TextSpec> {
     if n.tag_name().name() != "text" {
@@ -1215,6 +1425,10 @@ fn lettering_of(n: roxmltree::Node, s: &crate::svg::Shape) -> Option<TextSpec> {
         }
     };
     let mut spec = TextSpec::parse_data(data, text, s.color, kind);
+    // (The element, or the nearest ancestor that says, keeps spaces as they
+    // are. Older text was set with spaces collapsed.)
+    let xml_space = ("http://www.w3.org/XML/1998/namespace", "space");
+    spec.preserve_space = n.ancestors().find_map(|a| a.attribute(xml_space)) == Some("preserve");
     if data.contains("onpath=1")
         && let Some(prev) = n.prev_sibling_element()
         && prev.tag_name().name() == "path"
@@ -2244,5 +2458,315 @@ mod tests {
                 (a, b) => panic!("expected stroke geometry, got {a:?} vs {b:?}"),
             }
         }
+    }
+
+    #[test]
+    fn trailing_spaces_keep_their_carets_but_not_alignment() {
+        let made = |text: &str, align: Align| {
+            let mut d = Document::empty();
+            let spec = TextSpec {
+                text: text.into(),
+                size_mm: 8.0,
+                align,
+                ..TextSpec::default()
+            };
+            let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+            (d, i)
+        };
+        for align in [Align::Left, Align::Center, Align::Right] {
+            let (plain, pi) = made("HELLO", align);
+            let (spaced, si) = made("HELLO    ", align);
+            let a = svg::shapes_bounds(&plain.shapes[pi..=pi]);
+            let b = svg::shapes_bounds(&spaced.shapes[si..=si]);
+            assert!(
+                (a.min.x - b.min.x).abs() < 1.5 && (a.max.x - b.max.x).abs() < 1.5,
+                "{align:?}: trailing spaces moved the letters: {a:?} vs {b:?}"
+            );
+            // They are still there: a caret for every character, the last
+            // one past the letters.
+            let c = spaced.carets(si);
+            assert_eq!(c.at.len(), 10, "{align:?}");
+            assert!(
+                c.at.last().unwrap().0.x > b.max.x + 2.0,
+                "{align:?}: the trailing spaces' carets: {:?} vs {b:?}",
+                c.at.last().unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn trailing_spaces_survive_a_save_and_reopen() {
+        let mut d = Document::empty();
+        let spec = TextSpec {
+            text: "AB   ".into(),
+            size_mm: 8.0,
+            align: Align::Center,
+            ..TextSpec::default()
+        };
+        let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+        let before = svg::shapes_bounds(&d.shapes[i..=i]);
+        let saved = d.to_svg().unwrap();
+        assert!(saved.contains("xml:space=\"preserve\""), "{saved}");
+        let e = Document::from_svg(&saved, "t", None).unwrap();
+        assert_eq!(e.lettering(0).unwrap().text, "AB   ");
+        assert!(e.lettering(0).unwrap().preserve_space);
+        let after = svg::shapes_bounds(&e.shapes[..=0]);
+        assert!(
+            (before.min.x - after.min.x).abs() < 1.0 && (before.max.x - after.max.x).abs() < 1.0,
+            "reopening moved the letters: {before:?} vs {after:?}"
+        );
+        assert_eq!(e.carets(0).at.len(), 6);
+    }
+
+    #[test]
+    fn trailing_spaces_align_each_line_by_its_letters() {
+        let made = |text: &str, align: Align| {
+            let mut d = Document::empty();
+            let spec = TextSpec {
+                text: text.into(),
+                size_mm: 8.0,
+                leading: 1.4,
+                align,
+                ..TextSpec::default()
+            };
+            let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+            let b = svg::shapes_bounds(&d.shapes[i..=i]);
+            (d, i, b)
+        };
+        for align in [Align::Center, Align::Right] {
+            let (_, _, plain) = made("AB\nCD", align);
+            let (d, i, spaced) = made("AB   \nCD", align);
+            assert!(
+                (plain.min.x - spaced.min.x).abs() < 2.0
+                    && (plain.max.x - spaced.max.x).abs() < 2.0,
+                "{align:?}: trailing spaces on the first line moved it: {plain:?} vs {spaced:?}"
+            );
+            assert_eq!(d.carets(i).at.len(), 9, "{align:?}");
+        }
+    }
+
+    #[test]
+    fn trailing_spaces_on_arcs_and_paths_do_not_move_the_letters() {
+        let path = vec![crate::bezier::SubPath {
+            anchors: vec![
+                crate::bezier::Anchor::corner(P::new(-300.0, 0.0)),
+                crate::bezier::Anchor::corner(P::new(0.0, -120.0)),
+                crate::bezier::Anchor::corner(P::new(300.0, 0.0)),
+            ],
+            closed: false,
+        }];
+        let made = |text: &str, arc: f64, on_path: bool| {
+            let mut d = Document::empty();
+            let spec = TextSpec {
+                text: text.into(),
+                size_mm: 6.0,
+                arc_mm: arc,
+                path: on_path.then(|| path.clone()),
+                path_offset: 0.5,
+                align: Align::Center,
+                ..TextSpec::default()
+            };
+            let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+            let b = svg::shapes_bounds(&d.shapes[i..=i]);
+            (d, i, b)
+        };
+        for (arc, on_path) in [(25.0, false), (-25.0, false), (0.0, true)] {
+            let (_, _, plain) = made("WAVE", arc, on_path);
+            let (d, i, spaced) = made("WAVE   ", arc, on_path);
+            assert!(
+                (plain.min.x - spaced.min.x).abs() < 3.0
+                    && (plain.max.x - spaced.max.x).abs() < 3.0
+                    && (plain.min.y - spaced.min.y).abs() < 3.0
+                    && (plain.max.y - spaced.max.y).abs() < 3.0,
+                "arc={arc} path={on_path}: trailing spaces moved the letters: {plain:?} vs {spaced:?}"
+            );
+            assert_eq!(d.carets(i).at.len(), 8);
+        }
+    }
+
+    #[test]
+    fn tabs_and_carriage_returns_are_spaces_to_the_layout() {
+        let mut d = Document::empty();
+        let spec = TextSpec {
+            text: "A\tB\rC".into(),
+            size_mm: 8.0,
+            ..TextSpec::default()
+        };
+        let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+        let boxes = d.glyph_boxes(i);
+        assert_eq!(boxes.len(), 5, "{boxes:?}");
+        let starts: Vec<usize> = boxes.iter().map(|b| b.chars.start).collect();
+        assert_eq!(starts, vec![0, 1, 2, 3, 4], "{boxes:?}");
+        assert_eq!(d.carets(i).at.len(), 6);
+    }
+
+    #[test]
+    fn tab_then_space_keeps_the_end_caret_after_the_last_letter() {
+        let mut d = Document::empty();
+        let spec = TextSpec {
+            text: "A\t B".into(),
+            size_mm: 8.0,
+            ..TextSpec::default()
+        };
+        let i = d.add_lettering(&spec, (0.0, 0.0)).unwrap();
+        let boxes = d.glyph_boxes(i);
+        assert_eq!(boxes.len(), 4, "{boxes:?}");
+        assert_eq!(
+            boxes.iter().map(|b| b.chars.start).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3],
+            "{boxes:?}"
+        );
+        let carets = d.carets(i);
+        assert_eq!(carets.at.len(), 5);
+        assert!(
+            carets.at[4].0.x > boxes[3].right_mid().x - 1.0,
+            "end caret should land after B: {:?} vs {:?}",
+            carets.at[4],
+            boxes[3].right
+        );
+    }
+
+    #[test]
+    fn old_collapsed_spacing_stays_until_the_text_is_edited() {
+        let mut d = Document::empty();
+        d.add_lettering(
+            &TextSpec {
+                text: "A  B".into(),
+                size_mm: 8.0,
+                ..TextSpec::default()
+            },
+            (0.0, 0.0),
+        )
+        .unwrap();
+        // As an older file had it: its spaces collapsed, no xml:space.
+        let old = d.to_svg().unwrap().replace(" xml:space=\"preserve\"", "");
+        assert!(!old.contains("xml:space"), "{old}");
+        let mut d = Document::from_svg(&old, "t", None).unwrap();
+        let spec = d.lettering(0).unwrap();
+        assert_eq!(spec.text, "A  B");
+        assert!(!spec.preserve_space);
+        let before = svg::shapes_bounds(&d.shapes[..=0]).width();
+        // A size is not a text edit: the spacing stays as it was.
+        let sized = TextSpec {
+            size_mm: 10.0,
+            ..spec.clone()
+        };
+        d.set_lettering(0, &sized).unwrap();
+        let after = d.lettering(0).unwrap();
+        assert!(!after.preserve_space);
+        assert!(!d.to_svg().unwrap().contains("xml:space"));
+        let w = svg::shapes_bounds(&d.shapes[..=0]).width();
+        assert!(
+            (w / before - 10.0 / 8.0).abs() < 0.05,
+            "collapsed spacing grew with the size: {before} -> {w}"
+        );
+        // Editing the text keeps its spaces from then on.
+        let edited = TextSpec {
+            text: "A  B ".into(),
+            ..after
+        };
+        d.set_lettering(0, &edited).unwrap();
+        assert!(d.lettering(0).unwrap().preserve_space);
+        let saved = d.to_svg().unwrap();
+        assert!(saved.contains("xml:space=\"preserve\""), "{saved}");
+        let e = Document::from_svg(&saved, "t", None).unwrap();
+        assert_eq!(e.lettering(0).unwrap().text, "A  B ");
+        assert!(e.lettering(0).unwrap().preserve_space);
+        assert_eq!(e.carets(0).at.len(), 6);
+    }
+
+    #[test]
+    fn letter_links_follow_a_glyph_when_spaces_are_kept() {
+        let mut d = Document::empty();
+        let i = d
+            .add_lettering(
+                &TextSpec {
+                    text: "A  B".into(),
+                    size_mm: 8.0,
+                    ..TextSpec::default()
+                },
+                (0.0, 0.0),
+            )
+            .unwrap();
+        assert_eq!(d.glyph_boxes(i).len(), 4);
+        // As an older file had it: collapsed, so B is glyph 2.
+        let old = d.to_svg().unwrap().replace(" xml:space=\"preserve\"", "");
+        let mut d = Document::from_svg(&old, "t", None).unwrap();
+        assert_eq!(d.glyph_boxes(0).len(), 3);
+        d.shapes[0].params.letters = Some(vec![(2, crate::params::Link::Trim)]);
+        let mut spec = d.lettering(0).unwrap();
+        assert!(!spec.preserve_space);
+        spec.preserve_space = true;
+        d.set_lettering(0, &spec).unwrap();
+        // Kept: A, space, space, B: the trim stays on B.
+        assert_eq!(d.glyph_boxes(0).len(), 4);
+        assert_eq!(
+            d.shapes[0].params.letters,
+            Some(vec![(3, crate::params::Link::Trim)])
+        );
+        let saved = d.to_svg().unwrap();
+        assert!(saved.contains("letters=3t"), "{saved}");
+        let e = Document::from_svg(&saved, "t", None).unwrap();
+        assert_eq!(
+            e.shapes[0].params.letters,
+            Some(vec![(3, crate::params::Link::Trim)])
+        );
+    }
+
+    #[test]
+    fn legacy_letter_links_stay_on_their_glyph_through_size_and_text_edits() {
+        let mut d = Document::empty();
+        d.add_lettering(
+            &TextSpec {
+                text: "A  B  C".into(),
+                size_mm: 8.0,
+                ..TextSpec::default()
+            },
+            (0.0, 0.0),
+        )
+        .unwrap();
+        let old = d.to_svg().unwrap().replace(" xml:space=\"preserve\"", "");
+        let mut d = Document::from_svg(&old, "t", None).unwrap();
+        assert_eq!(d.glyph_boxes(0).len(), 5);
+        d.shapes[0].params.letters = Some(vec![
+            (2, crate::params::Link::Trim),
+            (4, crate::params::Link::Trim),
+        ]);
+
+        let original = d.lettering(0).unwrap();
+        let resized = TextSpec {
+            size_mm: 10.0,
+            ..original
+        };
+        d.set_lettering(0, &resized).unwrap();
+        assert!(!d.lettering(0).unwrap().preserve_space);
+        assert_eq!(
+            d.shapes[0].params.letters,
+            Some(vec![
+                (2, crate::params::Link::Trim),
+                (4, crate::params::Link::Trim),
+            ])
+        );
+        let mut reopened = Document::from_svg(&d.to_svg().unwrap(), "t", None).unwrap();
+        assert_eq!(
+            reopened.shapes[0].params.letters,
+            Some(vec![
+                (2, crate::params::Link::Trim),
+                (4, crate::params::Link::Trim),
+            ])
+        );
+
+        let mut edited = reopened.lettering(0).unwrap();
+        edited.text.push('!');
+        reopened.set_lettering(0, &edited).unwrap();
+        assert!(reopened.lettering(0).unwrap().preserve_space);
+        assert_eq!(reopened.glyph_boxes(0).len(), 8);
+        assert_eq!(
+            reopened.shapes[0].params.letters,
+            Some(vec![
+                (3, crate::params::Link::Trim),
+                (6, crate::params::Link::Trim),
+            ])
+        );
     }
 }
