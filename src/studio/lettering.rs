@@ -2973,7 +2973,10 @@ mod editing_tests {
         h.key_press(Key::Tab);
         h.key_press(Key::Tab);
         h.run_steps(2);
-        assert_eq!(h.state().lettering.typing.as_ref().unwrap().text, "Hi abc  ");
+        assert_eq!(
+            h.state().lettering.typing.as_ref().unwrap().text,
+            "Hi abc  "
+        );
         h.key_press(Key::Escape);
         h.run_steps(2);
         assert_eq!(texts(&h), ["Hi abc  "]);
