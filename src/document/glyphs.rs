@@ -15,9 +15,6 @@ pub struct GlyphBox {
     pub chars: std::ops::Range<usize>,
     pub left: (P, P),
     pub right: (P, P),
-    /// The glyph's advance in the text's own units (mm), without tracking:
-    /// how much of the line it takes up, for measuring trailing spaces.
-    pub advance_mm: f64,
 }
 
 impl GlyphBox {
@@ -81,24 +78,13 @@ impl Document {
         let Some(tree) = self.text_trees.get(id).or(self.tree.as_ref()) else {
             return Vec::new();
         };
-        Self::glyph_boxes_in(tree, id, &spec.text, self.offset)
-    }
-
-    /// The glyphs of the text `id` in `tree`, in text order, with character
-    /// ranges into `typed` (the text as typed). `offset` is subtracted from
-    /// where they are, as [`Self::glyph_boxes`] does with the document's.
-    pub(super) fn glyph_boxes_in(
-        tree: &usvg::Tree,
-        id: &str,
-        typed: &str,
-        offset: P,
-    ) -> Vec<GlyphBox> {
         let Some(text) = find_text(tree.root(), id) else {
             return Vec::new();
         };
         let base = text.abs_transform();
+        let offset = self.offset;
         let db = tree.fontdb();
-        let chars: Vec<char> = typed.chars().collect();
+        let chars: Vec<char> = spec.text.chars().collect();
         let mut pos = 0usize;
         let mut out = Vec::new();
         for span in text.layouted() {
@@ -140,10 +126,6 @@ impl Document {
                         };
                         let left = (map(0.0, -asc), map(0.0, -desc));
                         let right = (map(adv, -asc), map(adv, -desc));
-                        // In the text's own units (mm), where the baseline is:
-                        // how far this glyph moves the pen.
-                        let advance_mm = adv as f64 / face.units_per_em().max(1) as f64
-                            * span.font_size.get() as f64;
                         // Which characters this glyph shows: the cluster text, found
                         // from where the last one left off (whitespace the layout
                         // collapsed is skipped over).
@@ -179,7 +161,6 @@ impl Document {
                             chars: start..end,
                             left,
                             right,
-                            advance_mm,
                         });
                     }
                 });
@@ -311,7 +292,6 @@ mod tests {
         assert_eq!(c2.at, c.at);
         assert_eq!(b2, d.glyph_boxes(i));
     }
-
     #[test]
     fn whitespace_rendering_xml_roundtrip_and_carets() {
         let cases = [

@@ -2938,7 +2938,6 @@ mod tests {
         (dir, app, stage)
     }
 
-    #[cfg(unix)]
     #[test]
     fn an_update_left_ready_is_ready_again_when_zigzag_opens() {
         let (dir, app, stage) = ready_scene("ready", "99.0.0");
@@ -2964,7 +2963,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[cfg(unix)]
     #[test]
     fn an_update_thats_been_overtaken_or_skipped_is_cleared_away() {
         // This version, ready: it's what's running already.
@@ -3165,7 +3163,6 @@ mod tests {
         assert!(!newer_than(""), "none opened here before");
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_download_begun_unasked_says_nothing_and_isnt_begun_twice() {
         let release = Release {
@@ -3267,7 +3264,6 @@ mod tests {
         (dir, app, opener)
     }
 
-    #[cfg(unix)]
     fn wait_for(what: impl Fn() -> bool) -> bool {
         (0..200).any(|_| {
             std::thread::sleep(std::time::Duration::from_millis(100));

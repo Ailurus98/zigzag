@@ -54,13 +54,15 @@ pub struct Typing {
     /// The text as laid out (caret lines and glyph boxes), for the
     /// document revision it was computed from.
     pub layout: Option<(u64, Layout)>,
-    undo: std::collections::VecDeque<TypingSnapshot>,
-    redo: Vec<TypingSnapshot>,
+    undo: std::collections::VecDeque<TypingEdit>,
+    redo: Vec<TypingEdit>,
 }
 
+/// Replaces a byte range and restores the selection that preceded the edit.
 #[derive(Clone, Debug)]
-struct TypingSnapshot {
-    text: String,
+struct TypingEdit {
+    bytes: std::ops::Range<usize>,
+    replacement: String,
     cursor: usize,
     anchor: Option<usize>,
     placeholder: bool,
@@ -91,50 +93,57 @@ impl Typing {
         }
     }
 
-    fn snapshot(&self) -> TypingSnapshot {
-        TypingSnapshot {
-            text: self.text.clone(),
+    /// Apply one replacement and return its inverse for undo or redo.
+    fn apply_edit(&mut self, edit: TypingEdit) -> TypingEdit {
+        let inverse = TypingEdit {
+            bytes: edit.bytes.start..edit.bytes.start + edit.replacement.len(),
+            replacement: self.text[edit.bytes.clone()].to_owned(),
             cursor: self.cursor,
             anchor: self.anchor,
             placeholder: self.placeholder,
-        }
+        };
+        self.text.replace_range(edit.bytes, &edit.replacement);
+        self.cursor = edit.cursor;
+        self.anchor = edit.anchor;
+        self.placeholder = edit.placeholder;
+        inverse
     }
 
-    fn edit(&mut self, change: impl FnOnce(&mut Self)) -> bool {
-        let before = self.snapshot();
-        change(self);
-        if before.text == self.text && before.cursor == self.cursor && before.anchor == self.anchor
-        {
+    fn replace(&mut self, chars: std::ops::Range<usize>, text: &str) -> bool {
+        if chars.is_empty() && text.is_empty() {
             return false;
         }
+        let edit = TypingEdit {
+            bytes: self.byte(chars.start)..self.byte(chars.end),
+            replacement: text.to_owned(),
+            cursor: chars.start + text.chars().count(),
+            anchor: None,
+            placeholder: false,
+        };
+        let inverse = self.apply_edit(edit);
         if self.undo.len() == 100 {
             self.undo.pop_front();
         }
-        self.undo.push_back(before);
+        self.undo.push_back(inverse);
         self.redo.clear();
-        self.placeholder = false;
         true
     }
 
-    fn typing_history(&mut self, redo: bool) -> bool {
-        let previous = if redo {
-            self.redo.pop()
-        } else {
-            self.undo.pop_back()
-        };
-        let Some(previous) = previous else {
+    fn undo_edit(&mut self) -> bool {
+        let Some(edit) = self.undo.pop_back() else {
             return false;
         };
-        let current = self.snapshot();
-        if redo {
-            self.undo.push_back(current);
-        } else {
-            self.redo.push(current);
-        }
-        self.text = previous.text;
-        self.cursor = previous.cursor;
-        self.anchor = previous.anchor;
-        self.placeholder = previous.placeholder;
+        let redo = self.apply_edit(edit);
+        self.redo.push(redo);
+        true
+    }
+
+    fn redo_edit(&mut self) -> bool {
+        let Some(edit) = self.redo.pop() else {
+            return false;
+        };
+        let undo = self.apply_edit(edit);
+        self.undo.push_back(undo);
         true
     }
 
@@ -161,20 +170,6 @@ impl Typing {
                 .collect(),
             None => String::new(),
         }
-    }
-
-    /// Remove the selection (the caret goes to its start). False if there
-    /// was none.
-    fn delete_selection(&mut self) -> bool {
-        let Some(r) = self.selection() else {
-            self.anchor = None;
-            return false;
-        };
-        let (a, b) = (self.byte(r.start), self.byte(r.end));
-        self.text.replace_range(a..b, "");
-        self.cursor = r.start;
-        self.anchor = None;
-        true
     }
 
     /// Put the caret at `k`, extending the selection from where it was
@@ -232,18 +227,16 @@ impl Typing {
     }
 
     /// Type `s` at the caret, in place of the selection if there is one.
-    fn insert(&mut self, s: &str) {
-        self.delete_selection();
-        let b = self.byte(self.cursor);
-        self.text.insert_str(b, s);
-        self.cursor += s.chars().count();
+    fn insert(&mut self, s: &str) -> bool {
+        self.replace(self.selection().unwrap_or(self.cursor..self.cursor), s)
     }
 
-    /// Delete the selection, else the character before the caret (or the
-    /// word, back to the previous space).
-    fn backspace(&mut self, word: bool) {
-        if self.delete_selection() || self.cursor == 0 {
-            return;
+    fn backspace(&mut self, word: bool) -> bool {
+        if let Some(range) = self.selection() {
+            return self.replace(range, "");
+        }
+        if self.cursor == 0 {
+            return false;
         }
         let to = if word {
             let before: Vec<char> = self.text.chars().take(self.cursor).collect();
@@ -258,18 +251,14 @@ impl Typing {
         } else {
             self.cursor - 1
         };
-        let (a, b) = (self.byte(to), self.byte(self.cursor));
-        self.text.replace_range(a..b, "");
-        self.cursor = to;
+        self.replace(to..self.cursor, "")
     }
 
-    /// Delete the selection, else the character after the caret.
-    fn delete_forward(&mut self) {
-        if self.delete_selection() || self.cursor >= self.len() {
-            return;
-        }
-        let (a, b) = (self.byte(self.cursor), self.byte(self.cursor + 1));
-        self.text.replace_range(a..b, "");
+    fn delete_forward(&mut self) -> bool {
+        let range = self
+            .selection()
+            .unwrap_or_else(|| self.cursor..(self.cursor + 1).min(self.len()));
+        self.replace(range, "")
     }
 
     /// Start (or end) of the caret's line.
@@ -1263,12 +1252,8 @@ impl Studio {
             }
             input.events.retain(|ev| {
                 match ev {
-                    egui::Event::Text(s) => {
-                        changed |= t.edit(|t| t.insert(s));
-                        false
-                    }
-                    egui::Event::Paste(s) => {
-                        changed |= t.edit(|t| t.insert(s));
+                    egui::Event::Text(s) | egui::Event::Paste(s) => {
+                        changed |= t.insert(s);
                         false
                     }
                     egui::Event::Copy => {
@@ -1280,9 +1265,7 @@ impl Studio {
                     egui::Event::Cut => {
                         if t.selection().is_some() {
                             copied = Some(t.selected_text());
-                            changed |= t.edit(|t| {
-                                t.delete_selection();
-                            });
+                            changed |= t.insert("");
                         }
                         false
                     }
@@ -1301,7 +1284,11 @@ impl Studio {
                         modifiers,
                         ..
                     } if modifiers.command && !modifiers.alt => {
-                        changed |= t.typing_history(modifiers.shift);
+                        changed |= if modifiers.shift {
+                            t.redo_edit()
+                        } else {
+                            t.undo_edit()
+                        };
                         false
                     }
                     egui::Event::Key {
@@ -1314,7 +1301,7 @@ impl Studio {
                         && !modifiers.shift
                         && !modifiers.mac_cmd =>
                     {
-                        changed |= t.typing_history(true);
+                        changed |= t.redo_edit();
                         false
                     }
                     egui::Event::Key {
@@ -1323,7 +1310,7 @@ impl Studio {
                         modifiers,
                         ..
                     } => {
-                        changed |= t.edit(|t| t.backspace(modifiers.alt || modifiers.command));
+                        changed |= t.backspace(modifiers.alt || modifiers.command);
                         false
                     }
                     egui::Event::Key {
@@ -1331,7 +1318,7 @@ impl Studio {
                         pressed: true,
                         ..
                     } => {
-                        changed |= t.edit(|t| t.delete_forward());
+                        changed |= t.delete_forward();
                         false
                     }
                     egui::Event::Key {
@@ -1339,7 +1326,7 @@ impl Studio {
                         pressed: true,
                         ..
                     } => {
-                        changed |= t.edit(|t| t.insert("\n"));
+                        changed |= t.insert("\n");
                         false
                     }
                     egui::Event::Key {
@@ -1448,7 +1435,7 @@ impl Studio {
                         modifiers,
                         ..
                     } if !modifiers.any() => {
-                        changed |= t.edit(|t| t.insert(" "));
+                        changed |= t.insert(" ");
                         false
                     }
                     egui::Event::Key { .. } => false,
@@ -1760,6 +1747,23 @@ mod tests {
     use eframe::egui::Vec2;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+
+    #[test]
+    fn undo_restores_a_multibyte_selection_and_new_input_discards_redo() {
+        let mut t = Typing::new(0, "a\u{e9}\u{1f9f5}b".into(), 3, false);
+        t.move_to(1, true);
+        assert!(t.insert(" "));
+        assert_eq!(t.text, "a b");
+        assert!(t.undo_edit());
+        assert_eq!((t.cursor, t.anchor), (1, Some(3)));
+        assert_eq!(t.selected_text(), "\u{e9}\u{1f9f5}");
+        assert!(t.redo_edit());
+        assert_eq!((t.cursor, t.anchor), (2, None));
+        assert!(t.undo_edit());
+        assert!(t.delete_forward());
+        assert_eq!(t.text, "ab");
+        assert!(!t.redo_edit());
+    }
 
     #[test]
     fn the_typing_frame_stays_on_the_canvas() {
