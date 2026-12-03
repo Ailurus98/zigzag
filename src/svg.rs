@@ -70,6 +70,9 @@ pub struct Shape {
     /// many of the geometry's subpaths are each column's, one after
     /// another. Only the planner makes these; empty for every element read.
     pub joined: Vec<usize>,
+    /// Its stitches as edited by hand, sewn instead of the ones its
+    /// outline and settings would be given (see [`crate::edited`]).
+    pub stitches: Option<std::sync::Arc<crate::edited::Stitches>>,
 }
 
 impl Shape {
@@ -125,7 +128,7 @@ pub fn layer_ids(data: &[u8]) -> std::collections::HashSet<String> {
     let Ok(text) = std::str::from_utf8(data) else {
         return std::collections::HashSet::new();
     };
-    let Ok(doc) = roxmltree::Document::parse(text) else {
+    let Ok(doc) = parse_xml(text) else {
         return std::collections::HashSet::new();
     };
     layer_ids_in(&doc)
@@ -647,12 +650,39 @@ fn bytes_may_have_text(data: &[u8]) -> bool {
         || has(b":image")
 }
 
+// Decompress before stripping images, so SVGZ cannot bypass the no-decode
+// boundary. The resolver below also denies all external file access.
+fn image_free_xml(data: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>> {
+    use std::borrow::Cow;
+    let unpacked;
+    let xml = if data.starts_with(&[0x1f, 0x8b]) {
+        unpacked = usvg::decompress_svgz(data).context("decompressing SVG")?;
+        &unpacked[..]
+    } else {
+        data
+    };
+    // Avoid another XML parse/allocation for the ordinary embroidery path.
+    // Preserve the original compressed input when no image can be present.
+    if ![b"image".as_slice(), b"feImage".as_slice()]
+        .iter()
+        .any(|word| xml.windows(word.len()).any(|w| w == *word))
+    {
+        return Ok(Cow::Borrowed(data));
+    }
+    let clean = crate::document::references::reference_free_svg(
+        std::str::from_utf8(xml).context("SVG must be UTF-8 XML")?,
+    )?;
+    Ok(Cow::Owned(clean.into_bytes()))
+}
+
 pub fn parse_tree(data: &[u8]) -> Result<usvg::Tree> {
+    let clean = image_free_xml(data)?;
+    let data = clean.as_ref();
     let may_have_text = bytes_may_have_text(data);
     let doc = may_have_text
         .then(|| std::str::from_utf8(data).ok())
         .flatten()
-        .and_then(|t| roxmltree::Document::parse(t).ok());
+        .and_then(|t| parse_xml(t).ok());
     let opt = text_options(doc.as_ref(), may_have_text);
     usvg::Tree::from_data(data, &opt).context("parsing SVG")
 }
@@ -667,6 +697,10 @@ pub fn parse_tree(data: &[u8]) -> Result<usvg::Tree> {
 /// `doc`: the SVG, where it could be read here.
 fn text_options(doc: Option<&roxmltree::Document>, may_have_text: bool) -> usvg::Options<'static> {
     let mut opt = usvg::Options {
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _| None),
+            resolve_string: Box::new(|_, _| None),
+        },
         fontdb: fontdb_if(may_have_text),
         ..usvg::Options::default()
     };
@@ -753,6 +787,18 @@ pub fn load_with_tree(data: &[u8]) -> Result<(Vec<Shape>, usvg::Tree)> {
     Ok((shapes, tree))
 }
 
+/// An SVG's XML, parsed. Every parse of a drawing goes through here: a
+/// file with a `<!DOCTYPE>` (Illustrator's, older Inkscape's, most of
+/// Wikimedia's) is refused by the parser unless it's told otherwise, and
+/// the document keeps that line, so each later parse meets it again.
+pub fn parse_xml(text: &str) -> Result<roxmltree::Document<'_>, roxmltree::Error> {
+    let opt = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    roxmltree::Document::parse_with_options(text, opt)
+}
+
 /// [`load_with_tree`], also running `with_doc` over the parsed XML (so a
 /// caller needing something else from it needn't parse it again). None
 /// when the data wasn't plain XML (compressed, say).
@@ -760,12 +806,10 @@ pub fn load_with_tree_and<T>(
     data: &[u8],
     with_doc: impl FnOnce(&roxmltree::Document) -> T,
 ) -> Result<(Vec<Shape>, usvg::Tree, Option<T>)> {
+    let clean = image_free_xml(data)?;
+    let data = clean.as_ref();
     let parsed = std::str::from_utf8(data).ok().and_then(|text| {
-        let xml_opt = roxmltree::ParsingOptions {
-            allow_dtd: true,
-            ..Default::default()
-        };
-        roxmltree::Document::parse_with_options(text, xml_opt).ok()
+        parse_xml(text).ok()
     });
     let (tree, layers, extra) = match &parsed {
         Some(doc) => {
@@ -1113,6 +1157,7 @@ fn push<'a>(
         outline: false,
         origin: P::default(),
         joined: Vec::new(),
+        stitches: None,
     });
     out.last_mut()
 }

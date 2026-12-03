@@ -51,7 +51,9 @@ pub struct Item {
     /// How big the design's file is (bytes).
     pub size: u64,
     pub has_preview: bool,
-    /// Others can see it (shared from File › Share…).
+    /// Others can see it: a design's page (File › Share…), which keeps a
+    /// file of its own. Not one of the window's designs (see
+    /// [`Studio::cloud_designs`]).
     pub shared: bool,
 }
 
@@ -99,17 +101,29 @@ fn sum_of_bytes(b: &[u8]) -> u64 {
     crate::share::fingerprint(&String::from_utf8_lossy(b))
 }
 
+/// Prepare a saved-file upload while retaining the fingerprint of the local
+/// bytes. A sanitization failure must abort the upload.
+fn saved_upload_svg(bytes: &[u8]) -> anyhow::Result<(String, u64)> {
+    let sum = sum_of_bytes(bytes);
+    let svg = zigzag::document::references::reference_free_svg(std::str::from_utf8(bytes)?)?;
+    Ok((svg, sum))
+}
+
 /// Where yours is kept when theirs is opened in its place: beside it,
 /// "Badge (this computer).svg", numbered if that's taken.
 fn aside_path(file: &Path) -> PathBuf {
+    distinct_copy_path(file, "this computer")
+}
+
+fn distinct_copy_path(file: &Path, label: &str) -> PathBuf {
     let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let dir = file.parent().unwrap_or(Path::new("."));
     let mut k = 1;
     loop {
         let name = if k == 1 {
-            format!("{stem} (this computer).svg")
+            format!("{stem} ({label}).svg")
         } else {
-            format!("{stem} (this computer {k}).svg")
+            format!("{stem} ({label} {k}).svg")
         };
         let p = dir.join(name);
         if !p.exists() {
@@ -169,9 +183,9 @@ impl Links {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(
+        let _ = zigzag::safe_write::write(
             path,
-            serde_json::to_string_pretty(&json!({ "links": links })).unwrap_or_default(),
+            serde_json::to_string_pretty(&json!({ "links": links })).unwrap_or_default().as_bytes(),
         );
     }
 
@@ -478,9 +492,9 @@ fn kept_view(dir: &Path) -> (bool, Sort, bool) {
 
 fn keep_view(dir: &Path, list: bool, sort: Sort, reversed: bool) {
     let _ = std::fs::create_dir_all(dir);
-    let _ = std::fs::write(
-        dir.join("view.json"),
-        json!({ "list": list, "sort": sort.key(), "reversed": reversed }).to_string(),
+    let _ = zigzag::safe_write::write(
+        &dir.join("view.json"),
+        json!({ "list": list, "sort": sort.key(), "reversed": reversed }).to_string().as_bytes(),
     );
 }
 
@@ -1013,7 +1027,7 @@ fn column_heading(
 
 /// The header's two view buttons: as a list (three lines) or as pictures
 /// (four squares, pictures side by side), the one in use filled.
-fn view_button(ui: &mut egui::Ui, list: bool, on: bool) -> egui::Response {
+pub(crate) fn view_button(ui: &mut egui::Ui, list: bool, on: bool) -> egui::Response {
     let p = crate::theme::pal_ui(ui);
     let label = if list { tr("As List") } else { tr("As Pictures") };
     let (rect, r) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
@@ -1082,6 +1096,20 @@ impl Studio {
     }
 
     /// File › Open from Cloud…
+    /// The designs among the account's files: not the files of shared
+    /// pages. File › Share… uploads a copy of the design for its page, and
+    /// listed, that copy read as the design saved twice. A page is the
+    /// design's that it was shared from, and is changed and taken down
+    /// from File › Share… with that design open. What marks one: others
+    /// can see it, or (made private again) it's one this computer shared.
+    fn cloud_designs(&mut self, items: Vec<Item>) -> Vec<Item> {
+        let pages = &self.share.store().shares;
+        items
+            .into_iter()
+            .filter(|i| !i.shared && !pages.iter().any(|r| r.asset == i.id))
+            .collect()
+    }
+
     pub(crate) fn open_library(&mut self) {
         self.library.open = true;
         self.library.error = None;
@@ -1093,6 +1121,8 @@ impl Studio {
             && self.library.items.is_none()
             && let Some((items, used, quota)) = kept_list(&dir, &a.email)
         {
+            // (A list kept by a version that showed shared pages has them.)
+            let items = self.cloud_designs(items);
             self.library.items = Some(items);
             self.library.used = used;
             self.library.quota = quota;
@@ -1277,14 +1307,16 @@ impl Studio {
         // What goes up is the file as saved at `path`, which is what its
         // fingerprint is of: not the document in front, which may have been
         // changed since (those changes go up when they're saved).
-        let svg = match std::fs::read(path) {
-            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+        let (svg, sum) = match std::fs::read(path)
+            .map_err(anyhow::Error::from)
+            .and_then(|bytes| saved_upload_svg(&bytes))
+        {
+            Ok(prepared) => prepared,
             Err(e) => {
                 self.status = tr!("Couldn't upload it: {error}", error = e);
                 return;
             }
         };
-        let sum = sum_of_bytes(svg.as_bytes());
         // Its picture and stitch plan are the document's in front: planned
         // now (a save comes before the planner has caught up), and left out
         // when the document has moved on from the file, rather than sent
@@ -1336,6 +1368,7 @@ impl Studio {
                     self.library.uploading.remove(&file);
                 }
                 Msg::Listed { items, used, quota } => {
+                    let items = self.cloud_designs(items);
                     self.library.items = Some(items);
                     self.library.used = used;
                     self.library.quota = quota;
@@ -1488,6 +1521,12 @@ impl Studio {
                 && on_disk != sum_of_bytes(bytes)
                 && link.as_ref().is_none_or(|l| l.sum != on_disk));
         let changed_there = link.as_ref().is_none_or(|l| l.etag != theirs);
+        if !changed_here && !changed_there && path.exists() {
+            // This version is already kept here. Its local reference images
+            // deliberately aren't in the server's SVG.
+            self.load(&path);
+            return;
+        }
         match (changed_here, changed_there) {
             (false, _) => self.take_theirs(&path, item, bytes, false),
             // Only here: yours, which goes up as a save would have.
@@ -1519,13 +1558,66 @@ impl Studio {
         {
             self.switch_tab(i);
         }
+        // Build and validate everything before changing the original or its link.
+        let mut keep_mine = keep_mine;
+        let incoming = (|| -> anyhow::Result<Option<String>> {
+            // (Only a file with a picture in it has one to carry over:
+            // any other is theirs as it came, read once, when it's opened.)
+            let local = if unsaved {
+                (!self.doc.references.is_empty()).then(|| self.doc.clone())
+            } else if std::fs::read(path)
+                .is_ok_and(|b| b.windows(5).any(|w| w.eq_ignore_ascii_case(b"image")))
+            {
+                Some(zigzag::document::Document::open(path)?)
+                    .filter(|d| !d.references.is_empty())
+            } else {
+                None
+            };
+            let Some(local) = local else {
+                return Ok(None);
+            };
+            let xml = std::str::from_utf8(bytes)?;
+            let mut doc = zigzag::document::Document::from_svg(xml, &item.name, None)?;
+            if doc.merge_references_from(&local).is_err() {
+                // A picture that can't be put in theirs (one a pattern or a
+                // filter draws has no place of its own): yours is kept
+                // beside theirs, pictures and all, rather than this update
+                // never being taken.
+                keep_mine = true;
+                return Ok(None);
+            }
+            let svg = doc.to_svg()?;
+            // Validate the merged file too, before it takes the original's place.
+            zigzag::document::Document::from_svg(&svg, &item.name, None)?;
+            Ok(Some(svg))
+        })();
+        let incoming = match incoming {
+            Ok(svg) => svg,
+            Err(e) => {
+                self.library.error = Some(format!("Couldn't keep a copy of it: {e}"));
+                return;
+            }
+        };
+        let bytes = incoming.as_ref().map_or(bytes, |svg| svg.as_bytes());
         // Yours: the tab's unsaved changes and all, else the file.
         let mine = if !keep_mine {
             None
         } else if unsaved {
-            self.doc.to_svg().ok()
+            match self.doc.to_svg() {
+                Ok(svg) => Some(svg),
+                Err(e) => {
+                    self.library.error = Some(format!("Couldn't keep yours beside it: {e}"));
+                    return;
+                }
+            }
         } else {
-            std::fs::read_to_string(path).ok()
+            match std::fs::read_to_string(path).map_err(anyhow::Error::from) {
+                Ok(svg) => Some(svg),
+                Err(e) => {
+                    self.library.error = Some(format!("Couldn't keep yours beside it: {e}"));
+                    return;
+                }
+            }
         };
         let aside = match mine {
             Some(m) if sum_of_bytes(m.as_bytes()) != sum_of_bytes(bytes) => {
@@ -1541,7 +1633,16 @@ impl Studio {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if let Err(e) = std::fs::write(path, bytes) {
+        let write = (|| -> anyhow::Result<()> {
+            let target = if path.is_symlink() {
+                std::fs::canonicalize(path)?
+            } else {
+                path.to_owned()
+            };
+            crate::session::write_atomic(&target, std::str::from_utf8(bytes)?)?;
+            Ok(())
+        })();
+        if let Err(e) = write {
             self.library.error = Some(format!("Couldn't keep a copy of it: {e}"));
             return;
         }
@@ -1890,11 +1991,7 @@ impl Studio {
         painter.galley(egui::pos2(rect.left() + 2.0, pic.bottom() + 6.0), g, p.text);
         // The trash can, at the picture's top right corner.
         let off = self.library_trash(ui, item, egui::pos2(pic.right() - 18.0, pic.top() + 18.0), rect, 13.0);
-        let r = r.on_hover_text(if item.shared {
-            tr!("{name}: shared from File › Share…", name = item.name)
-        } else {
-            item.name.clone()
-        });
+        let r = r.on_hover_text(item.name.clone());
         (r, off)
     }
 
@@ -1993,11 +2090,7 @@ impl Studio {
             rect,
             11.0,
         );
-        let r = r.on_hover_text(if item.shared {
-            tr!("{name}: shared from File › Share…", name = item.name)
-        } else {
-            item.name.clone()
-        });
+        let r = r.on_hover_text(item.name.clone());
         (r, off)
     }
 
@@ -2122,7 +2215,7 @@ mod tests {
                             .map(|(id, a)| {
                                 json!({ "id": id, "name": a["name"], "kind": "design", "format": "svg",
                                         "etag": a["etag"], "hasPreview": a["preview"].is_string(),
-                                        "access": "private", "updated": 1 })
+                                        "access": a["access"].as_str().unwrap_or("private"), "updated": 1 })
                             })
                             .collect();
                         js(200, json!({ "assets": list, "used": 1234, "quota": 1_000_000_000u64 }))
@@ -2309,6 +2402,130 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         panic!("the cloud never finished");
+    }
+
+    #[test]
+    fn reference_privacy_keeps_the_local_file_fingerprint_and_fails_closed() {
+        let source = "data:image/png;base64,PRIVATE_IMAGE";
+        let raw = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><image width="50" height="50" href="{source}"/><path d="M0 0H10V10H0Z"/></svg>"#
+        );
+        let (uploaded, sum) = saved_upload_svg(raw.as_bytes()).unwrap();
+        assert_eq!(sum, sum_of_bytes(raw.as_bytes()));
+        assert!(!uploaded.contains(source));
+        assert!(!uploaded.contains("<image"));
+        assert_ne!(sum, sum_of_bytes(uploaded.as_bytes()));
+        assert!(saved_upload_svg(b"<svg><image href='PRIVATE_IMAGE'").is_err());
+
+        let dir =
+            std::env::temp_dir().join(format!("zigzag-reference-cloud-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("image.svg");
+        std::fs::write(&file, &raw).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let mut s = Studio::with_file(Some(file.clone()), None);
+        s.library.use_links(dir.join("links.json"));
+        assert_eq!(sum_of(&file), sum);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), raw);
+        let item = Item {
+            id: "test".into(),
+            name: "test".into(),
+            etag: Some("e1".into()),
+            updated: 0,
+            size: uploaded.len() as u64,
+            has_preview: false,
+            shared: false,
+        };
+        s.library.copies = Some(dir.join("cloud-copies"));
+        s.library.links().set(&file, &item.id, "e1");
+        s.opened_from_library(&item, uploaded.as_bytes());
+        assert_eq!(s.doc.path.as_deref(), Some(file.as_path()));
+        assert!(
+            s.library.links().get(&file).is_some(),
+            "unchanged download keeps local link"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), raw);
+        let cloud = distinct_copy_path(&file, "cloud");
+        assert!(
+            !cloud.exists(),
+            "unchanged download must not make a duplicate"
+        );
+        let theirs = uploaded.replace("<path", "<path fill=\"blue\"");
+        let placement = s.doc.images().unwrap()[0].corners;
+        let unrelated = file.with_extension("tmp");
+        std::fs::write(&unrelated, "unrelated user file").unwrap();
+        let mut newer = item.clone();
+        newer.etag = Some("e2".into());
+        s.opened_from_library(&newer, theirs.as_bytes());
+        let kept = std::fs::read_to_string(&file).unwrap();
+        assert!(kept.contains(source));
+        assert!(kept.contains("blue"));
+        assert_eq!(
+            std::fs::read_to_string(&unrelated).unwrap(),
+            "unrelated user file"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+        assert_eq!(s.doc.path.as_deref(), Some(file.as_path()));
+        assert_eq!(s.library.links().get(&file).unwrap().etag, "e2");
+        assert_eq!(
+            s.library.links().get(&file).unwrap().sum,
+            sum_of_bytes(kept.as_bytes())
+        );
+        assert!(!cloud.exists());
+        for (p, q) in s.doc.images().unwrap()[0].corners.iter().zip(placement) {
+            assert!((*p - q).len() < 0.001);
+        }
+        // Conflict: the local copy includes the unsaved reference transform.
+        let id = s.doc.images().unwrap()[0].id.clone();
+        s.structural(|d| {
+            d.transform_images(
+                &[id],
+                zigzag::geom::translation(zigzag::geom::P::new(40., 30.)),
+            )
+        })
+        .unwrap();
+        let mine = s.doc.to_svg().unwrap();
+        newer.etag = Some("e3".into());
+        let remote = theirs.replace("blue", "green");
+        s.opened_from_library(&newer, remote.as_bytes());
+        assert!(s.library.conflict.is_some());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), kept);
+        s.library.conflict = None;
+        let backup = aside_path(&file);
+        s.take_theirs(&file, &newer, remote.as_bytes(), true);
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), mine);
+        assert!(std::fs::read_to_string(&file).unwrap().contains(source));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("green"));
+        assert!(s.library.links().get(&file).is_some());
+        assert!(!cloud.exists());
+        // Invalid remote input cannot change either local bytes or fingerprint.
+        let original = std::fs::read(&file).unwrap();
+        let link = s.library.links().get(&file).unwrap().clone();
+        s.take_theirs(&file, &newer, b"<svg><path", true);
+        assert!(s.library.error.is_some());
+        assert_eq!(std::fs::read(&file).unwrap(), original);
+        assert_eq!(s.library.links().get(&file).unwrap().sum, link.sum);
+        s.library.error = None;
+        // A raw saved file that cannot be sanitized must not be copied or
+        // overwritten by the conflict path.
+        let broken = "<svg><image href='PRIVATE_IMAGE'";
+        std::fs::write(&file, broken).unwrap();
+        s.take_theirs(&file, &item, uploaded.as_bytes(), true);
+        assert!(s.library.error.is_some());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -2776,6 +2993,66 @@ mod tests {
         assert_eq!(copy_path(root, "../x", "../../etc/passwd"), Path::new("/r/x/_.._etc_passwd.svg"));
         assert_eq!(copy_path(root, "a", "///"), Path::new("/r/a/___.svg"));
         assert_eq!(copy_path(root, "a", ""), Path::new("/r/a/Design.svg"));
+    }
+
+    /// File › Share… keeps a file of its own for a design's page: it isn't
+    /// one of the designs listed, public or made private again, and one
+    /// kept in the list from before isn't shown either.
+    #[test]
+    fn a_shared_pages_file_is_not_listed_among_the_designs() {
+        let dir = std::env::temp_dir().join(format!("zigzag-cloud-pages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = fake();
+        {
+            let mut st = f.state.lock().unwrap();
+            st["assets"]["a1"] = json!({ "name": "untitled", "etag": "e1", "svg": "<svg/>" });
+            st["assets"]["a2"] = json!({ "name": "untitled", "etag": "e2", "svg": "<svg/>", "access": "public" });
+            st["assets"]["a3"] = json!({ "name": "untitled", "etag": "e3", "svg": "<svg/>" });
+        }
+        // What the server lists says which are shared: opening one still
+        // finds it there.
+        match &go(&f, Job::List)[..] {
+            [Msg::Listed { items, .. }] => assert_eq!(items.iter().filter(|i| i.shared).count(), 1),
+            _ => panic!("no list"),
+        }
+        let ctx = egui::Context::default();
+        let cache = dir.join("cache");
+        // A list kept before, with the page's file in it.
+        let all: Vec<Item> = ["a1", "a2", "a3"].iter().map(|id| item(id, "untitled", 1, 1)).collect();
+        let mut public = all.clone();
+        public[1].shared = true;
+        keep_list(&cache, "kelly@example.com", &public, 0, 0);
+        let mut s = signed_in(&f, &dir, None);
+        s.library.cache = Some(cache.clone());
+        // (This computer shared a3's design, and made its page private.)
+        s.share.store().shares.push(crate::share::Record {
+            design: "d".into(),
+            asset: "a3".into(),
+            settings: crate::share::Settings {
+                name: "untitled".into(),
+                access: crate::share::Access::Private,
+                days: 0,
+                license: "CC-BY-4.0".into(),
+                editable: true,
+            },
+            url: None,
+            expires: None,
+            uploaded: 0,
+            hidden: false,
+            by: Some("kelly@example.com".into()),
+            file: None,
+        });
+        let ids = |s: &Studio| -> Vec<String> {
+            s.library.items.iter().flatten().map(|i| i.id.clone()).collect()
+        };
+        s.open_library();
+        assert_eq!(ids(&s), ["a1"], "what's kept, before the server answers");
+        settle(&mut s, &ctx);
+        assert!(s.library.listed);
+        // (And what's kept from now on is what's listed: the designs.)
+        assert_eq!(ids(&s), ["a1"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

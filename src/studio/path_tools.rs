@@ -108,6 +108,7 @@ impl Studio {
     pub fn previewing(&self) -> bool {
         self.layout.corner_dialog.is_some()
             || self.layout.simplify_dialog.is_some()
+            || self.layout.distort_dialog.is_some()
             || self.layout.design_dialog.is_some()
             || self.view_tools.rotate.dialog.is_some()
     }
@@ -309,7 +310,6 @@ impl Studio {
                 };
             }
             Err(e) => {
-                self.undo.pop();
                 self.status = tr!("Couldn't change the path: {error}", error = format!("{e:#}"));
             }
         }
@@ -395,7 +395,6 @@ impl Studio {
                 };
             }
             Err(e) => {
-                self.undo.pop();
                 self.status = tr!("Couldn't join: {error}", error = format!("{e:#}"));
             }
         }
@@ -555,6 +554,7 @@ impl Studio {
             self.doc = d.base;
             self.dirty = true;
         }
+        self.cancel_distort_dialog();
         self.close_rotate_dialog();
     }
 
@@ -652,7 +652,6 @@ impl Studio {
                     self.status = cleanup_status(&done);
                 }
                 Err(e) => {
-                    self.undo.pop();
                     self.status = tr!("Couldn't clean up: {error}", error = format!("{e:#}"));
                 }
             }

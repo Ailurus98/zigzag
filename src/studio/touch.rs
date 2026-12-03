@@ -143,6 +143,8 @@ impl Studio {
         self.cancel_point_drag();
         self.marquee = None;
         self.panning = false;
+        // A text's place on its path.
+        self.call_off_bracket();
         // A stitch angle or a start or end marker, changed as it's dragged.
         let live = self.angle_drag.take().is_some() | self.view_tools.marker_drag.take().is_some();
         if live && self.editing {
@@ -168,6 +170,7 @@ impl Studio {
             }
         }
         self.view_tools.curve.call_off();
+        self.view_tools.column.call_off();
     }
 }
 

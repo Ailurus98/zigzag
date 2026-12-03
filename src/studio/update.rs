@@ -130,9 +130,10 @@ pub fn release_from_json(v: &Value, os: &str) -> Option<Release> {
             .iter()
             .find(|a| a["name"].as_str() == Some(name))
             .and_then(|a| {
-                Some(Asset {
+                let url = a["browser_download_url"].as_str()?;
+                allowed_download_url(url).then(|| Asset {
                     name: name.to_string(),
-                    url: a["browser_download_url"].as_str()?.to_string(),
+                    url: url.to_string(),
                     size: a["size"].as_u64().unwrap_or(0),
                 })
             })
@@ -231,6 +232,12 @@ fn curl() -> Command {
     crate::no_console(&mut c);
     c.args(["--fail", "--silent", "--show-error", "--location"])
         .args(["--connect-timeout", "20"])
+        // A download that stops arriving ends (under 1 KB/s for a minute),
+        // rather than leaving the update "downloading" until the app quits.
+        .args(["--speed-limit", "1024", "--speed-time", "60"])
+        // Never redirected off https (the feed and its downloads are
+        // https; plain http is only a feed on this computer, for trying).
+        .args(["--proto", "=https,http", "--proto-redir", "=https"])
         .args([
             "--user-agent",
             concat!("ZigZag/", env!("CARGO_PKG_VERSION")),
@@ -238,12 +245,31 @@ fn curl() -> Command {
     c
 }
 
+/// Only https, or a local loopback test server (`http://127.0.0.1[:port]/...`).
+fn allowed_download_url(url: &str) -> bool {
+    if url.starts_with("https://") {
+        return true;
+    }
+    url.strip_prefix("http://127.0.0.1").is_some_and(|rest| {
+        rest.starts_with('/')
+            || rest.strip_prefix(':').is_some_and(|p| {
+                let port = p.split('/').next().unwrap_or("");
+                !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())
+            })
+    })
+}
+
 /// The latest release, asked of `feed`.
 fn fetch(feed: &str) -> Result<Release, String> {
-    let text = run(curl()
-        .args(["--max-time", "30"])
-        .args(["--header", "Accept: application/vnd.github+json"])
-        .arg(feed))
+    let text = if !allowed_download_url(feed) {
+        Err("invalid URL".to_string())
+    } else {
+        run(curl()
+            .args(["--max-time", "30"])
+            .args(["--header", "Accept: application/vnd.github+json"])
+            .arg("--")
+            .arg(feed))
+    }
     .map_err(|e| tr!("Couldn't reach GitHub to look for updates ({error}).", error = e))?;
     let v: Value = serde_json::from_str(&text)
         .map_err(|_| tr("GitHub's answer about the latest release couldn't be read.").to_string())?;
@@ -410,10 +436,15 @@ fn fits_this_mac(app: &Path) -> Result<(), String> {
 /// that's running is signed by). `unsigned`: with no team of our own,
 /// anything intact will do.
 fn genuine(app: &Path, team: &Option<String>, unsigned: bool) -> Result<(), String> {
-    run(Command::new("codesign")
-        .args(["--verify", "--deep", "--strict"])
-        .arg(app))
-    .map_err(|e| {
+    let mut verify = Command::new("codesign");
+    verify.args(["--verify", "--deep", "--strict"]);
+    // Signed with a Developer ID that Apple issued to our team: without
+    // this, a signature made with a home-made certificate that names the
+    // team would pass (the team is only read from what the signature says).
+    if let Some(r) = team.as_deref().and_then(developer_id_requirement) {
+        verify.arg(format!("-R={r}"));
+    }
+    run(verify.arg(app)).map_err(|e| {
         tr!("The update's signature isn't valid, so it wasn't installed ({error}).", error = e)
     })?;
     match (team, team_of(app)) {
@@ -424,6 +455,19 @@ fn genuine(app: &Path, team: &Option<String>, unsigned: bool) -> Result<(), Stri
                 .to_string(),
         ),
     }
+}
+
+/// What `codesign` is to hold a signature to for `team`: a Developer ID
+/// certificate for it, under Apple's own root. None for a team that isn't
+/// written as Apple writes them (it goes into the requirement as text).
+fn developer_id_requirement(team: &str) -> Option<String> {
+    (team.len() == 10 && team.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())).then(|| {
+        format!(
+            "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists \
+             and certificate leaf[field.1.2.840.113635.100.6.1.13] exists \
+             and certificate leaf[subject.OU] = \"{team}\""
+        )
+    })
 }
 
 /// Where the version before this one is kept: a folder beside the app
@@ -686,12 +730,17 @@ fn clear_stage(dir: &Path) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// What a download's progress is told once all of it has arrived,
+/// whatever size the release said it would be: what's left is checking.
+pub(crate) const DOWNLOADED: u64 = u64::MAX;
+
 /// Download `release` and check it, as far as a copy of it beside `app`
 /// that's ready to change places with it (see [`swap_mac`]): `app` itself
 /// isn't touched. `unsigned`: take an update that isn't signed by a
 /// Developer ID team (only ever for a copy of ZigZag that isn't either: a
 /// build from source, to try the updater). `got` hears how much has
-/// arrived; `cancelled` is asked whether to give up.
+/// arrived, and [`DOWNLOADED`] once it's all there; `cancelled` is asked
+/// whether to give up.
 ///
 /// Returns the staging folder, with the new app in it.
 pub fn prepare_mac(
@@ -759,6 +808,7 @@ pub fn prepare_mac(
     let mut child = curl()
         .args(["--retry", "2", "--output"])
         .arg(&dmg)
+        .arg("--")
         .arg(&asset.url)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -790,7 +840,11 @@ pub fn prepare_mac(
             error = why.trim().trim_start_matches("curl: ")
         ));
     }
-    let listed = run(curl().args(["--max-time", "30"]).arg(sums))
+    // (All of it. How far along it is was only said while curl was still
+    // running, so a download that ended between two looks, as a quick one
+    // does, left the button at "Downloading 0%" through the checking.)
+    got(DOWNLOADED);
+    let listed = run(curl().args(["--max-time", "30"]).arg("--").arg(sums))
         .ok()
         .and_then(|text| sum_for(&text, &asset.name))
         .ok_or(tr("The release's checksums couldn't be read, so the download can't be checked."))?;
@@ -1037,6 +1091,14 @@ impl Default for Updater {
             auto_failed: Arc::new(Mutex::new(None)),
             epoch: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         }
+    }
+}
+
+/// Open a release's page in the browser. Its address comes from the feed:
+/// only ever a web page, never a file to run or an option to the command.
+fn open_page(url: &str) {
+    if url.starts_with("https://") {
+        crate::sew::open_url(url);
     }
 }
 
@@ -1365,7 +1427,7 @@ impl Updater {
             let progress = |got: u64| {
                 // (All of it here: what's left is checking and putting it
                 // in place.)
-                let to = if total > 0 && got >= total {
+                let to = if got == DOWNLOADED || (total > 0 && got >= total) {
                     Status::Installing(release.clone())
                 } else {
                     Status::Downloading {
@@ -1901,7 +1963,7 @@ impl crate::app::Studio {
                 Status::Available(r) if can_install && r.asset.is_some() => {
                     self.updater.fetch(&ctx)
                 }
-                Status::Available(r) => crate::sew::open_url(&r.page),
+                Status::Available(r) => open_page(&r.page),
                 Status::Ready { .. } => self.updater.relaunch(&ctx),
                 _ => self.updater.open = true,
             }
@@ -1955,7 +2017,7 @@ impl crate::app::Studio {
             }
             rule(ui);
             if row(ui, Icon::Download, tr("Manual Download"), false) {
-                crate::sew::open_url(&release.page);
+                open_page(&release.page);
             }
             rule(ui);
             if downloading && row(ui, Icon::Close, tr("Cancel Download"), false) {
@@ -2290,7 +2352,7 @@ impl crate::app::Studio {
                 .updater
                 .available()
                 .map_or(DOWNLOAD_PAGE.to_string(), |r| r.page);
-            crate::sew::open_url(&page);
+            open_page(&page);
             self.updater.open = false;
         }
         if cancel {
@@ -2653,6 +2715,7 @@ mod tests {
         .unwrap();
         assert_eq!(version(&app), before);
         assert_eq!(version(&leftovers.join("ZigZag.app")), name);
+        assert_eq!(most.get(), DOWNLOADED, "it says when all of it has arrived");
         assert!(kept_dir(&app).is_none_or(|k| !k.exists()), "nothing's kept yet");
         // It's found again as ZigZag opens (it stays ready if ZigZag
         // quits before it's asked to relaunch), and an updater starting
@@ -2877,6 +2940,9 @@ mod tests {
                 |ui, s: &mut Studio| s.frame(ui),
                 Studio::with_file(None, None),
             );
+        // (This version's notes may name a key, ⌘Y say, which the app's
+        // own font draws and the tests' doesn't.)
+        h.ctx.set_missing_glyph_policy(eframe::egui::epaint::text::MissingGlyphPolicy::Tofu);
         h.run_steps(3);
         let here = env!("CARGO_PKG_VERSION");
         let note = format!("Updated to {here}");
@@ -3023,6 +3089,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("ZigZag.app")).unwrap();
         dir
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_download_thats_all_there_is_being_checked_whatever_size_was_said() {
+        let ctx = eframe::egui::Context::default();
+        // (The release said 1000 bytes; and one that says none at all.)
+        for size in [1000, 0] {
+            let mut release = release_99();
+            release.asset.as_mut().unwrap().size = size;
+            let mut u = Updater::default();
+            u.show(Status::Available(release));
+            let (arrived, done) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+            let (a, d) = (arrived.clone(), done.clone());
+            u.prepare_with(
+                &ctx,
+                false,
+                false,
+                Box::new(move |_, got, _| {
+                    // Part of it, as last looked; then curl is done.
+                    got(400);
+                    while !a.load(Ordering::SeqCst) {
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    got(DOWNLOADED);
+                    while !d.load(Ordering::SeqCst) {
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    Err("never".into())
+                }),
+            );
+            assert!(wait_for(|| matches!(u.status(), Status::Downloading { got: 400, .. })));
+            arrived.store(true, Ordering::SeqCst);
+            assert!(
+                wait_for(|| matches!(u.status(), Status::Installing(_))),
+                "size {size}: {:?}",
+                u.status()
+            );
+            done.store(true, Ordering::SeqCst);
+            assert!(wait_for(|| matches!(u.status(), Status::Failed { .. })));
+        }
     }
 
     #[cfg(unix)]

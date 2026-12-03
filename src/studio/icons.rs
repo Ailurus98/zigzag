@@ -11,6 +11,7 @@ pub enum Icon {
     Hand,
     Pen,
     Text,
+    TypeOnPath,
     Angle,
     Measure,
     Play,
@@ -139,6 +140,8 @@ pub enum Icon {
     Lasso,
     /// The Pen's nib over a curve through round points: Curvature.
     Curvature,
+    /// Two rails bending together with rungs across: the Satin Column.
+    Column,
     /// A pipette: the Eyedropper.
     Eyedropper,
     /// A blade on a handle: the Knife.
@@ -422,6 +425,15 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, c: Color32) {
             line(&[(0.5, 0.12), (0.5, 0.9)]);
             line(&[(0.36, 0.9), (0.64, 0.9)]);
         }
+        Icon::TypeOnPath => {
+            line(&[(0.3, 0.08), (0.7, 0.08)]);
+            line(&[(0.5, 0.08), (0.5, 0.6)]);
+            let wave = |k: i32| {
+                let x = k as f32 / 12.0;
+                (0.06 + 0.88 * x, 0.8 - 0.14 * (x * 2.0 * PI).sin())
+            };
+            line(&(0..=12).map(wave).collect::<Vec<_>>());
+        }
         Icon::Angle => {
             line(&[(0.1, 0.88), (0.92, 0.88)]);
             line(&[(0.1, 0.88), (0.78, 0.2)]);
@@ -691,6 +703,20 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, c: Color32) {
             p.add(Shape::line(curve, s));
             for x in [0.08, 0.5, 0.92] {
                 p.circle_filled(at(x, 0.84), side * 0.075, c);
+            }
+        }
+        Icon::Column => {
+            // A ladder that bends: two rails, a quarter turn about the
+            // bottom left, and five rungs fanning between them.
+            let (cx, cy) = (0.04, 0.96);
+            arc(cx, cy, 0.9, -PI / 2.0, 0.0);
+            arc(cx, cy, 0.5, -PI / 2.0, 0.0);
+            for k in 0..5 {
+                let a = -PI / 2.0 + PI / 2.0 * (k as f32 + 0.5) / 5.0;
+                line(&[
+                    (cx + 0.5 * a.cos(), cy + 0.5 * a.sin()),
+                    (cx + 0.9 * a.cos(), cy + 0.9 * a.sin()),
+                ]);
             }
         }
         Icon::Eyedropper => {
@@ -1267,7 +1293,8 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, c: Color32) {
         Icon::Rocket => {
             // Nose up and to the right: a rounded body, a fin either side
             // of its base, and its trail. (Along `u`, across `v`.)
-            let (u, v) = ((0.7071, -0.7071), (0.7071, 0.7071));
+            let d = std::f32::consts::FRAC_1_SQRT_2;
+            let (u, v) = ((d, -d), (d, d));
             let base = (0.38, 0.62);
             let on = |along: f32, across: f32| {
                 (

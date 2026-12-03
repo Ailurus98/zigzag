@@ -31,6 +31,10 @@ msgstr "Menü leeren"
 msgid "Place…"
 msgstr "Platzieren …"
 
+#: src/studio/commands.rs
+msgid "Import Reference Image…"
+msgstr "Referenzbild importieren …"
+
 #: src/studio/commands.rs src/studio/library.rs src/studio/share.rs src/studio/threads.rs src/studio/update.rs
 msgid "Close"
 msgstr "Schließen"
@@ -119,11 +123,23 @@ msgstr "Kopieren"
 msgid "Paste"
 msgstr "Einfügen"
 
+#: src/studio/commands.rs
+msgid "Paste in Front"
+msgstr "Davor einfügen"
+
+#: src/studio/commands.rs
+msgid "Paste in Back"
+msgstr "Dahinter einfügen"
+
+#: src/studio/commands.rs
+msgid "Paste in Place"
+msgstr "An Position einfügen"
+
 #: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs src/studio/taskbar.rs
 msgid "Duplicate"
 msgstr "Duplizieren"
 
-#: src/studio/commands.rs src/studio/dock.rs src/studio/library.rs src/studio/share.rs
+#: src/studio/commands.rs src/studio/dock.rs src/studio/library.rs src/studio/reference_images.rs src/studio/share.rs
 msgid "Delete"
 msgstr "Löschen"
 
@@ -155,15 +171,15 @@ msgstr "Objekt"
 msgid "Stitch Type"
 msgstr "Stichart"
 
-#: src/studio/commands.rs src/studio/lettering.rs src/studio/widgets.rs
+#: src/studio/commands.rs src/studio/widgets.rs
 msgid "Fill"
 msgstr "Füllstich"
 
-#: src/studio/brush.rs src/studio/commands.rs src/studio/dock.rs src/studio/lettering.rs src/studio/widgets.rs
+#: src/studio/brush.rs src/studio/commands.rs src/studio/dock.rs src/studio/widgets.rs
 msgid "Satin"
 msgstr "Satinstich"
 
-#: src/studio/brush.rs src/studio/commands.rs src/studio/dock.rs src/studio/lettering.rs src/studio/widgets.rs
+#: src/studio/brush.rs src/studio/commands.rs src/studio/dock.rs src/studio/widgets.rs
 msgid "Run"
 msgstr "Geradstich"
 
@@ -219,11 +235,11 @@ msgstr "Drehen-Werkzeug"
 msgid "Rotate…"
 msgstr "Drehen …"
 
-#: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs
+#: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs src/studio/reference_images.rs
 msgid "Flip Horizontal"
 msgstr "Horizontal spiegeln"
 
-#: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs
+#: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs src/studio/reference_images.rs
 msgid "Flip Vertical"
 msgstr "Vertikal spiegeln"
 
@@ -243,7 +259,7 @@ msgstr "Im Rahmen zentrieren"
 msgid "Fit to Hoop"
 msgstr "An Rahmen anpassen"
 
-#: src/studio/commands.rs
+#: src/studio/commands.rs src/studio/dock.rs src/studio/reference_images.rs
 msgid "Lock"
 msgstr "Sperren"
 
@@ -251,13 +267,21 @@ msgstr "Sperren"
 msgid "Unlock All"
 msgstr "Alle entsperren"
 
-#: src/studio/commands.rs
+#: src/studio/commands.rs src/studio/dock.rs src/studio/reference_images.rs
 msgid "Hide"
 msgstr "Ausblenden"
 
 #: src/studio/commands.rs src/studio/native_menu.rs
 msgid "Show All"
 msgstr "Alle einblenden"
+
+#: src/studio/agent.rs src/studio/commands.rs src/studio/dock.rs
+msgid "Edit Stitches"
+msgstr "Stiche bearbeiten"
+
+#: src/studio/commands.rs src/studio/dock.rs
+msgid "Discard Stitch Edits"
+msgstr "Stichänderungen verwerfen"
 
 #: src/studio/commands.rs
 msgid "Break into Columns"
@@ -286,6 +310,10 @@ msgstr "Umrandung entfernen"
 #: src/studio/commands.rs
 msgid "Outline Stroke"
 msgstr "Konturlinie"
+
+#: src/studio/commands.rs src/studio/dock.rs
+msgid "Narrow to Satin Width"
+msgstr "Auf Satinbreite verengen"
 
 #: src/studio/commands.rs src/studio/dock.rs
 msgid "Release Compound Path"
@@ -354,6 +382,42 @@ msgstr "Hinten abziehen"
 #: src/studio/commands.rs
 msgid "Repeat Pathfinder"
 msgstr "Pathfinder wiederholen"
+
+#: src/studio/commands.rs
+msgid "Distort & Transform"
+msgstr "Verzerren und transformieren"
+
+#: src/studio/commands.rs
+msgid "Free Distort…"
+msgstr "Frei verzerren …"
+
+#: src/studio/commands.rs
+msgid "Pucker & Bloat…"
+msgstr "Zusammenziehen und aufblasen …"
+
+#: src/studio/commands.rs
+msgid "Roughen…"
+msgstr "Aufrauen …"
+
+#: src/studio/commands.rs
+msgid "Transform…"
+msgstr "Transformieren …"
+
+#: src/studio/commands.rs
+msgid "Tweak…"
+msgstr "Tweak …"
+
+#: src/studio/commands.rs
+msgid "Twist…"
+msgstr "Wirbel …"
+
+#: src/studio/commands.rs
+msgid "Zig Zag…"
+msgstr "Zickzack …"
+
+#: src/studio/commands.rs src/studio/distort.rs
+msgid "Remove Effect"
+msgstr "Effekt entfernen"
 
 #: src/studio/commands.rs src/studio/dock.rs
 msgid "Group"
@@ -484,6 +548,10 @@ msgid "Zoom to Fit"
 msgstr "Einpassen"
 
 #: src/studio/chrome.rs src/studio/commands.rs
+msgid "Shapes"
+msgstr "Formen"
+
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Stitch Lines"
 msgstr "Stichlinien"
 
@@ -494,6 +562,14 @@ msgstr "Raster"
 #: src/studio/commands.rs
 msgid "Smart Guides"
 msgstr "Smarte Hilfslinien"
+
+#: src/studio/commands.rs
+msgid "Editable Stitch Direction"
+msgstr "Stichrichtung bearbeitbar"
+
+#: src/studio/commands.rs
+msgid "Editable Connections"
+msgstr "Verbindungen bearbeitbar"
 
 #: src/studio/commands.rs src/studio/settings.rs
 msgid "Units"
@@ -595,7 +671,7 @@ msgstr "Probleme"
 msgid "Stitch"
 msgstr "Stich"
 
-#: src/studio/commands.rs src/studio/dock.rs
+#: src/studio/commands.rs src/studio/distort.rs src/studio/dock.rs
 msgid "Transform"
 msgstr "Transformieren"
 
@@ -607,7 +683,7 @@ msgstr "Beschriftung"
 msgid "Threads"
 msgstr "Garne"
 
-#: src/studio/app.rs src/studio/commands.rs src/studio/dock.rs
+#: src/studio/app.rs src/studio/commands.rs src/studio/dock.rs src/studio/stitch_edit.rs
 msgid "Document"
 msgstr "Dokument"
 
@@ -1043,6 +1119,30 @@ msgstr "Stern"
 msgid "Line"
 msgstr "Linie"
 
+#: src/studio/distort.rs
+msgid "Free Distort"
+msgstr "Frei verzerren"
+
+#: src/studio/distort.rs
+msgid "Pucker & Bloat"
+msgstr "Zusammenziehen und aufblasen"
+
+#: src/studio/distort.rs
+msgid "Roughen"
+msgstr "Aufrauen"
+
+#: src/studio/distort.rs
+msgid "Tweak"
+msgstr "Tweak"
+
+#: src/studio/distort.rs
+msgid "Twist"
+msgstr "Wirbel"
+
+#: src/studio/distort.rs
+msgid "Zig Zag"
+msgstr "Zickzack"
+
 #: src/studio/app.rs
 msgid "1×2.5 in (20 × 60 mm)"
 msgstr "1×2,5 Zoll (20 × 60 mm)"
@@ -1410,6 +1510,11 @@ msgstr "Kurvenzeichner"
 
 #: src/studio/commands.rs
 msgctxt "tool"
+msgid "Satin Column"
+msgstr "Satinsäule"
+
+#: src/studio/commands.rs
+msgctxt "tool"
 msgid "Add Anchor Point"
 msgstr "Ankerpunkt hinzufügen"
 
@@ -1447,6 +1552,11 @@ msgstr "Zusammenfügen"
 msgctxt "tool"
 msgid "Shape Builder"
 msgstr "Formerstellung"
+
+#: src/studio/commands.rs
+msgctxt "tool"
+msgid "Type on a Path"
+msgstr "Text auf Pfad"
 
 #: src/document/pathfinder.rs
 msgid "Unite: one shape of them all, nothing sewn twice"
@@ -1497,6 +1607,14 @@ msgid "Stable woven fabric. Classic densities."
 msgstr "Fester gewebter Stoff. Klassische Dichten."
 
 #: src/params.rs
+msgid "Light woven (shirts, quilting cotton)"
+msgstr "Leichtes Gewebe (Hemden, Patchworkstoff)"
+
+#: src/params.rs
+msgid "Thin, stable cloth that puckers under dense stitching. Lighter fill and satin, a little more pull compensation, and an edge walk to hold shapes flat."
+msgstr "Dünner, stabiler Stoff, der sich bei dichten Stichen kräuselt. Leichterer Füllstich und Satin, etwas mehr Zugausgleich und ein Randlauf, damit Formen flach bleiben."
+
+#: src/params.rs
 msgid "Thin cotton cap (unstructured)"
 msgstr "Dünne Baumwollkappe (ohne Versteifung)"
 
@@ -1519,6 +1637,115 @@ msgstr "Strick (Mütze, Jersey, Fleece)"
 #: src/params.rs
 msgid "Stretchy or lofty. Strong underlay (a center walk under satins from 1 mm) and pull compensation so stitches don't sink."
 msgstr "Dehnbar oder flauschig. Kräftige Unterlage (ein Mittellauf unter Satinstichen ab 1 mm) und Zugausgleich, damit die Stiche nicht versinken."
+
+#: src/params.rs
+msgid "Performance knit (polo, athletic)"
+msgstr "Funktionsstrick (Polo, Sport)"
+
+#: src/params.rs
+msgid "Thin and very stretchy. Light fill so it doesn't pucker, the most pull compensation, and underlay under satins from 1 mm."
+msgstr "Dünn und sehr dehnbar. Leichter Füllstich, damit nichts kräuselt, der stärkste Zugausgleich und Unterlage unter Satinstichen ab 1 mm."
+
+#: src/params.rs
+msgid "Towel and high pile (terry, sherpa)"
+msgstr "Frottee und Hochflor (Handtuch, Sherpa)"
+
+#: src/params.rs
+msgid "Loops or nap that stitches sink into. The closest underlay to hold the pile down, longer stitches that lie on top of it, and generous pull compensation. Sew it with a topping."
+msgstr "Schlingen oder Flor, in denen Stiche versinken. Die dichteste Unterlage, die den Flor niederhält, längere Stiche, die obenauf liegen, und reichlich Zugausgleich. Mit Stickfolie obenauf sticken."
+
+#: src/params.rs
+msgid "Leather and vinyl"
+msgstr "Leder und Kunstleder"
+
+#: src/params.rs
+msgid "Every needle hole stays, and too many in a line cut it. Open fill and satin, long stitches, light underlay, little pull compensation."
+msgstr "Jedes Nadelloch bleibt, und zu viele in einer Reihe schneiden es durch. Offener Füllstich und Satin, lange Stiche, leichte Unterlage, wenig Zugausgleich."
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "T-shirt"
+msgstr "T-Shirt"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Polo"
+msgstr "Polo"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Mesh"
+msgstr "Mesh"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Sweatshirt"
+msgstr "Sweatshirt"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Sweater"
+msgstr "Strickpulli"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Beanie"
+msgstr "Strickmütze"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Denim"
+msgstr "Denim"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Corduroy"
+msgstr "Cord"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Twill"
+msgstr "Köper"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Canvas"
+msgstr "Canvas"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Linen"
+msgstr "Leinen"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Wool"
+msgstr "Wolle"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Felt"
+msgstr "Filz"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Nylon"
+msgstr "Nylon"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Satin"
+msgstr "Satin"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Leather"
+msgstr "Leder"
+
+#: src/cloth.rs
+msgctxt "cloth"
+msgid "Towel"
+msgstr "Handtuch"
 
 #: src/stitch/motif.rs
 msgid "Brick"
@@ -1684,7 +1911,7 @@ msgstr "Stiche gezeichnet mit"
 msgid "Version {version} · SVG to machine embroidery"
 msgstr "Version {version} · SVG zu Maschinenstickerei"
 
-#: src/studio/about.rs src/studio/fonts.rs src/studio/layout.rs src/studio/path_tools.rs src/studio/rotate.rs src/studio/shapes.rs src/studio/simplify.rs src/studio/support.rs src/studio/update.rs
+#: src/studio/about.rs src/studio/distort.rs src/studio/fonts.rs src/studio/layout.rs src/studio/path_tools.rs src/studio/rotate.rs src/studio/shapes.rs src/studio/simplify.rs src/studio/support.rs src/studio/update.rs
 msgid "OK"
 msgstr "OK"
 
@@ -1708,7 +1935,7 @@ msgstr "Angemeldet als"
 msgid "Screen name"
 msgstr "Anzeigename"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/rotate.rs src/studio/shapes.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/trace_ui.rs src/studio/update.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/rotate.rs src/studio/shapes.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/trace_ui.rs src/studio/update.rs
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -1801,8 +2028,16 @@ msgid "This model doesn't take effort {effort}: back to its default."
 msgstr "Dieses Modell kennt den Aufwand {effort} nicht: zurück zum Standard."
 
 #: src/studio/agent.rs
-msgid "Thinking"
-msgstr "Denkt nach"
+msgid "Wrapping up"
+msgstr "Kommt zum Ende"
+
+#: src/studio/agent.rs src/studio/mcp_chip.rs
+msgid "Working"
+msgstr "Arbeitet"
+
+#: src/studio/agent.rs
+msgid "Out of time: stopped after {n} minutes. Its changes are kept, but the last one may be unfinished. Ask it to carry on, or undo them."
+msgstr "Zeit abgelaufen: nach {n} Minuten gestoppt. Die Änderungen bleiben erhalten, die letzte ist aber vielleicht unfertig. Bitte den Agenten weiterzumachen oder mache sie rückgängig."
 
 #: src/studio/agent.rs
 msgid "Stopped."
@@ -2011,9 +2246,13 @@ msgstr "Vergleichen"
 msgid "Saving"
 msgstr "Speichern"
 
-#: src/studio/agent.rs src/studio/mcp_chip.rs
-msgid "Working"
-msgstr "Arbeitet"
+#: src/studio/agent.rs
+msgid "Waiting for the stitches, then asking the agent…"
+msgstr "Wartet auf die Stiche, dann wird der Agent gefragt …"
+
+#: src/studio/agent.rs src/studio/dock.rs
+msgid "Turn Off AI Features"
+msgstr "KI-Funktionen ausschalten"
 
 #: src/studio/agent.rs
 msgid "Ask {agent} for a design, or a change to this one. It works on the canvas as you watch."
@@ -2036,10 +2275,6 @@ msgstr[1] "{n} frühere Runden"
 #: src/studio/agent.rs
 msgid "Show the whole chat"
 msgstr "Den ganzen Chat anzeigen"
-
-#: src/studio/agent.rs
-msgid "{status}… {secs} s"
-msgstr "{status} … {secs} s"
 
 #: src/studio/agent.rs
 msgid "Couldn't attach that image."
@@ -2104,6 +2339,18 @@ msgstr "Jetzt senden: unterbricht, was der Agent gerade tut"
 #: src/studio/agent.rs
 msgid "{n} more"
 msgstr "{n} weitere"
+
+#: src/studio/agent.rs
+msgid "Stops in {time}"
+msgstr "Stoppt in {time}"
+
+#: src/studio/agent.rs
+msgid "Keep Going"
+msgstr "Weitermachen"
+
+#: src/studio/agent.rs
+msgid "Give it 10 more minutes"
+msgstr "Noch 10 Minuten geben"
 
 #: src/studio/agent.rs
 msgid "Done · {summary}"
@@ -2287,6 +2534,18 @@ msgstr "Die Anmeldung wurde nicht abgeschlossen. Klicke auf „Anmelden“, um e
 msgid "Signing in didn't finish: {why}"
 msgstr "Die Anmeldung wurde nicht abgeschlossen: {why}"
 
+#: src/studio/ai.rs
+msgid "Off, everything for AI agents is hidden, any at work stop, and none can connect. Your chats and agent settings are kept."
+msgstr "Wenn aus, ist alles für KI-Agenten ausgeblendet, arbeitende Agenten werden gestoppt und keiner kann sich verbinden. Deine Chats und Agent-Einstellungen bleiben erhalten."
+
+#: src/studio/ai.rs
+msgid "AI features are off. Turn them on in Settings › General."
+msgstr "KI-Funktionen sind aus. Einschalten unter Einstellungen › Allgemein."
+
+#: src/studio/ai.rs
+msgid "MCP server couldn't start on port {port}: {error}"
+msgstr "Der MCP-Server konnte auf Port {port} nicht starten: {error}"
+
 #: src/studio/app.rs
 msgid "Stitches drawn by the CPU ({error})."
 msgstr "Stiche werden von der CPU gezeichnet ({error})."
@@ -2298,10 +2557,6 @@ msgstr "Der Auftrag auf der Skitch wird fortgesetzt: {name}."
 #: src/studio/app.rs
 msgid "Menu bar unavailable: {error}"
 msgstr "Menüleiste nicht verfügbar: {error}"
-
-#: src/studio/app.rs
-msgid "MCP server couldn't start on port {port}: {error}"
-msgstr "Der MCP-Server konnte auf Port {port} nicht starten: {error}"
 
 #: src/studio/app.rs
 msgid "Open an SVG (or drop one on the window)."
@@ -2450,6 +2705,10 @@ msgid "Placed {file}. It was bigger than the hoop, so it's scaled to {percent}%.
 msgstr "{file} platziert. Es war größer als der Rahmen und wurde deshalb auf {percent} % skaliert. „Rückgängig“ stellt die volle Größe wieder her."
 
 #: src/studio/app.rs
+msgid "Placed the vector artwork. Open the SVG to keep its reference images."
+msgstr "Die Vektorgrafik wurde platziert. Öffne die SVG-Datei, um ihre Referenzbilder zu behalten."
+
+#: src/studio/app.rs
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} konnte nicht platziert werden: {error}"
 
@@ -2470,20 +2729,12 @@ msgid "Trace canceled."
 msgstr "Nachzeichnen abgebrochen."
 
 #: src/studio/app.rs
-msgid "Click to reshape how the thread gets here"
-msgstr "Klicken, um zu ändern, wie der Faden hierher kommt"
-
-#: src/studio/app.rs
-msgid "Reshape this connection"
-msgstr "Diese Verbindung ändern"
-
-#: src/studio/app.rs
 msgid "Thread route point {n}"
 msgstr "Fadenweg-Punkt {n}"
 
 #: src/studio/app.rs
-msgid "Drag to add a point to the thread's route"
-msgstr "Ziehen, um dem Fadenweg einen Punkt hinzuzufügen"
+msgid "Reshape this connection"
+msgstr "Diese Verbindung ändern"
 
 #: src/studio/app.rs
 msgid "Exit Group"
@@ -2492,6 +2743,18 @@ msgstr "Gruppe verlassen"
 #: src/studio/app.rs
 msgid "Leave this group (Esc)"
 msgstr "Diese Gruppe verlassen (Esc)"
+
+#: src/studio/app.rs
+msgid "Drag a point of the line to bend it, or an end to turn it."
+msgstr "Ziehe einen Punkt der Linie, um sie zu biegen, oder ein Ende, um sie zu drehen."
+
+#: src/studio/app.rs src/studio/curvature.rs src/studio/path_edit.rs
+msgid "Deleted a point."
+msgstr "Punkt gelöscht."
+
+#: src/studio/app.rs
+msgid "Drag a point of the connection to move it, or a straight stretch to pull a point out of it."
+msgstr "Ziehe einen Punkt der Verbindung, um ihn zu verschieben, oder ein gerades Stück, um einen Punkt herauszuziehen."
 
 #: src/studio/app.rs
 msgid "Click a path's outline to add a point · Option deletes points instead"
@@ -2514,12 +2777,20 @@ msgid "Lettering is edited with its text settings, not point by point."
 msgstr "Beschriftungen werden über ihre Texteinstellungen bearbeitet, nicht Punkt für Punkt."
 
 #: src/studio/app.rs
-msgid "Drag across the fill to set the stitch direction · Shift snaps to 15° · Esc to finish"
-msgstr "Zieh über die Füllung, um die Stichrichtung festzulegen · Umschalt rastet auf 15° ein · Esc beendet"
+msgid "Drag across the fill to set its stitch direction · Click the line to add a point, drag a point to bend it · Shift: 15° steps · Esc to finish"
+msgstr "Über die Füllung ziehen, um die Stichrichtung festzulegen · Auf die Linie klicken fügt einen Punkt hinzu, Punkt ziehen biegt sie · Umschalt: 15°-Schritte · Esc beendet"
 
 #: src/studio/app.rs
 msgid "Select a Fill object, then drag to set its stitch direction"
 msgstr "Wähle ein Füllstich-Objekt aus und zieh dann, um seine Stichrichtung festzulegen"
+
+#: src/studio/app.rs
+msgid "Click to reshape how the thread gets here"
+msgstr "Klicken, um zu ändern, wie der Faden hierher kommt"
+
+#: src/studio/app.rs
+msgid "Double-click to edit the stitch direction"
+msgstr "Doppelklicken, um die Stichrichtung zu bearbeiten"
 
 #: src/studio/app.rs
 msgid "{agent} is working here, from the chat in “{document}”."
@@ -2569,7 +2840,7 @@ msgstr "Geschlossene Geradstichlinie gemalt ({n} Punkte)."
 msgid "Couldn't add the line: {error}"
 msgstr "Die Linie konnte nicht hinzugefügt werden: {error}"
 
-#: src/studio/brush.rs src/studio/dock.rs src/studio/shapes.rs src/studio/trace_ui.rs
+#: src/studio/brush.rs src/studio/dock.rs src/studio/lettering.rs src/studio/shapes.rs src/studio/trace_ui.rs
 msgid "Width"
 msgstr "Breite"
 
@@ -2619,7 +2890,7 @@ msgstr "Neue Füllung gemalt."
 msgid "Couldn't paint that: {error}"
 msgstr "Das konnte nicht gemalt werden: {error}"
 
-#: src/studio/build_tools.rs src/studio/dock.rs src/studio/layout.rs src/studio/library.rs
+#: src/studio/build_tools.rs src/studio/distort.rs src/studio/dock.rs src/studio/layout.rs src/studio/library.rs
 msgid "Size"
 msgstr "Größe"
 
@@ -2703,10 +2974,6 @@ msgstr "Auf deiner Skitch sticken"
 msgctxt "tool"
 msgid "Rotate"
 msgstr "Drehen"
-
-#: src/studio/chrome.rs
-msgid "Type ({key}): click to place text, click text to edit it, click a selected path to put text on it"
-msgstr "Text ({key}): Klicke, um Text zu platzieren, klicke auf Text, um ihn zu bearbeiten, klicke auf einen ausgewählten Pfad, um Text darauf zu setzen"
 
 #: src/studio/chrome.rs
 msgid "Thread Color: several"
@@ -2810,6 +3077,56 @@ msgstr "{agent} bitten, diese im Design zu beheben"
 msgid "The agent is working"
 msgstr "Der Agent arbeitet"
 
+#: src/studio/cloth_view.rs
+msgid "No Fabric"
+msgstr "Kein Stoff"
+
+#: src/studio/cloth_view.rs
+msgid "Preview fabric"
+msgstr "Vorschaustoff"
+
+#: src/studio/cloth_view.rs
+msgid "The fabric to preview on, in that color (saved with the design; doesn't change the stitches)"
+msgstr "Der Stoff für die Vorschau, in dieser Farbe (wird mit dem Design gespeichert; ändert die Stiche nicht)"
+
+#: src/studio/column.rs
+msgid "Click one edge of the column, then the other: each pair is a stitch across it · click for a corner, right-click for a curve"
+msgstr "Klicke auf eine Kante der Säule, dann auf die andere: Jedes Paar ist ein Stich quer darüber · Klick für eine Ecke, Rechtsklick für eine Kurve"
+
+#: src/studio/column.rs
+msgid "Click one edge of the column, then the other: each pair is a stitch across it"
+msgstr "Klicke auf eine Kante der Säule, dann auf die andere: Jedes Paar ist ein Stich quer darüber"
+
+#: src/studio/column.rs
+msgid "Click the other edge: the stitch here lies from point to point"
+msgstr "Klicke auf die andere Kante: Der Stich liegt hier von Punkt zu Punkt"
+
+#: src/studio/column.rs
+msgid "Click the next pair, further along (click: a corner, right-click: a curve) · drag a point to move it · Backspace takes the last one back · Enter ends the column"
+msgstr "Klicke das nächste Paar weiter entlang (Klick: eine Ecke, Rechtsklick: eine Kurve) · ziehe einen Punkt, um ihn zu bewegen · Rücktaste nimmt den letzten zurück · Eingabetaste beendet die Säule"
+
+#: src/studio/column.rs
+msgid "Click the next pair, further along (Alt-click: a corner) · drag a point to move it · Backspace takes the last one back · Enter ends the column"
+msgstr "Klicke das nächste Paar weiter entlang (Alt-Klick: eine Ecke) · ziehe einen Punkt, um ihn zu bewegen · Rücktaste nimmt den letzten zurück · Eingabetaste beendet die Säule"
+
+#: src/studio/column.rs
+msgid "A column needs two pairs of points: nothing drawn."
+msgstr "Eine Säule braucht zwei Punktpaare: nichts gezeichnet."
+
+#: src/studio/column.rs
+msgid "Drew a satin column with {n} rung."
+msgid_plural "Drew a satin column with {n} rungs."
+msgstr[0] "Satinsäule mit {n} Sprosse gezeichnet."
+msgstr[1] "Satinsäule mit {n} Sprossen gezeichnet."
+
+#: src/studio/column.rs
+msgid "Couldn't add the column: {error}"
+msgstr "Säule konnte nicht hinzugefügt werden: {error}"
+
+#: src/studio/commands.rs src/studio/dock.rs src/studio/layout.rs src/studio/reference_images.rs
+msgid "Couldn't change it: {error}"
+msgstr "Konnte es nicht ändern: {error}"
+
 #: src/studio/commands.rs src/studio/tabs.rs
 msgid "New document."
 msgstr "Neues Dokument."
@@ -2837,6 +3154,10 @@ msgstr "Grafiken und Maschinendateien"
 #: src/studio/commands.rs
 msgid "Artwork"
 msgstr "Grafik"
+
+#: src/studio/commands.rs src/studio/dock.rs src/studio/history.rs
+msgid "Image"
+msgstr "Bild"
 
 #: src/studio/commands.rs
 msgid "Stitch settings copied. Select other objects and Paste Stitch Settings."
@@ -2878,6 +3199,40 @@ msgstr "Jetzt nicht"
 msgid "Show Log"
 msgstr "Protokoll"
 
+#: src/studio/curvature.rs src/studio/path_edit.rs
+msgid "Added a point."
+msgstr "Punkt hinzugefügt."
+
+#: src/studio/curvature.rs src/studio/path_edit.rs
+msgid "Moved points."
+msgstr "Punkte verschoben."
+
+#: src/studio/curvature.rs src/studio/path_tools.rs src/studio/pen.rs
+msgid "Closed the path."
+msgstr "Pfad geschlossen."
+
+#: src/studio/curvature.rs src/studio/pen.rs
+msgid "Extended the path ({n} point)."
+msgid_plural "Extended the path ({n} points)."
+msgstr[0] "Pfad verlängert ({n} Punkt)."
+msgstr[1] "Pfad verlängert ({n} Punkte)."
+
+#: src/studio/curvature.rs
+msgid "Click to go on from this end (Alt-click: a corner) · click the other end to close · Enter lets go of it"
+msgstr "Klicke, um von diesem Ende weiterzuzeichnen (Alt-Klick: eine Ecke) · klicke auf das andere Ende, um zu schließen · Eingabetaste lässt es los"
+
+#: src/studio/curvature.rs
+msgid "Drag a point to move it · double-click one to turn it between smooth and corner · click the outline to add a point · Backspace takes the picked one out · click away to draw"
+msgstr "Ziehe einen Punkt, um ihn zu bewegen · Doppelklick wechselt zwischen Kurven- und Eckpunkt · klicke auf die Kontur für einen neuen Punkt · Rücktaste entfernt den gewählten · klicke daneben, um zu zeichnen"
+
+#: src/studio/curvature.rs src/studio/path_edit.rs
+msgid "Made a corner point."
+msgstr "Eckpunkt erstellt."
+
+#: src/studio/curvature.rs src/studio/path_edit.rs
+msgid "Made a smooth point."
+msgstr "Übergangspunkt erstellt."
+
 #: src/studio/curvature.rs
 msgid "Drew a shape through {n} point."
 msgid_plural "Drew a shape through {n} points."
@@ -2893,6 +3248,183 @@ msgstr[1] "Linie durch {n} Punkte gezeichnet."
 #: src/studio/curvature.rs src/studio/pen.rs
 msgid "Couldn't add the drawing: {error}"
 msgstr "Die Zeichnung konnte nicht hinzugefügt werden: {error}"
+
+#: src/studio/distort.rs
+msgid "Relative"
+msgstr "Relativ"
+
+#: src/studio/distort.rs
+msgid "Absolute"
+msgstr "Absolut"
+
+#: src/studio/distort.rs
+msgid "Smooth"
+msgstr "Übergang"
+
+#: src/studio/distort.rs
+msgid "Corner"
+msgstr "Ecke"
+
+#: src/studio/distort.rs
+msgid "Shuffle"
+msgstr "Neu mischen"
+
+#: src/studio/distort.rs
+msgid "Another random arrangement"
+msgstr "Eine andere zufällige Anordnung"
+
+#: src/studio/distort.rs src/studio/dock.rs src/studio/layout.rs src/studio/shapes.rs
+msgid "Corners"
+msgstr "Ecken"
+
+#: src/studio/distort.rs
+msgid "Drag the corners."
+msgstr "Zieh die Ecken."
+
+#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: src/studio/distort.rs
+msgid "Pucker"
+msgstr "Zusammenziehen"
+
+#: src/studio/distort.rs
+msgid "Left pulls the points out and the sides in; right bulges the sides out"
+msgstr "Links zieht die Punkte heraus und die Seiten nach innen; rechts wölbt die Seiten nach außen"
+
+#: src/studio/distort.rs
+msgid "Bloat"
+msgstr "Aufblasen"
+
+#: src/studio/distort.rs src/studio/trace_ui.rs
+msgid "Detail"
+msgstr "Detail"
+
+#: src/studio/distort.rs
+msgid "How many points along the path"
+msgstr "Wie viele Punkte entlang des Pfads"
+
+#: src/studio/distort.rs
+msgctxt "anchors"
+msgid "Points"
+msgstr "Punkte"
+
+#: src/studio/distort.rs
+msgid "Scale"
+msgstr "Skalieren"
+
+#: src/studio/distort.rs
+msgid "Horizontal"
+msgstr "Horizontal"
+
+#: src/studio/distort.rs
+msgid "Vertical"
+msgstr "Vertikal"
+
+#: src/studio/distort.rs
+msgid "Move"
+msgstr "Verschieben"
+
+#: src/studio/distort.rs src/studio/dock.rs src/studio/rotate.rs src/studio/shapes.rs
+msgid "Angle"
+msgstr "Winkel"
+
+#: src/studio/distort.rs src/studio/rotate.rs
+msgid "A positive angle turns clockwise, as in the Transform panel"
+msgstr "Ein positiver Winkel dreht im Uhrzeigersinn, wie im Bedienfeld „Transformieren“"
+
+#: src/studio/distort.rs
+msgid "Copies"
+msgstr "Kopien"
+
+#: src/studio/distort.rs
+msgid "Each copy is transformed again from the last; they sew as one object"
+msgstr "Jede Kopie wird von der vorigen aus erneut transformiert; alle werden als ein Objekt gestickt"
+
+#: src/studio/distort.rs src/studio/layout.rs
+msgid "Reference point"
+msgstr "Bezugspunkt"
+
+#: src/studio/distort.rs
+msgid "Reflect X"
+msgstr "X spiegeln"
+
+#: src/studio/distort.rs
+msgid "Reflect Y"
+msgstr "Y spiegeln"
+
+#: src/studio/distort.rs
+msgid "Random"
+msgstr "Zufällig"
+
+#: src/studio/distort.rs
+msgid "Each object by a random share of these settings"
+msgstr "Jedes Objekt um einen zufälligen Anteil dieser Werte"
+
+#: src/studio/distort.rs
+msgid "Anchor points"
+msgstr "Ankerpunkte"
+
+#: src/studio/distort.rs
+msgid "“In” control points"
+msgstr "„Ein“-Griffpunkte"
+
+#: src/studio/distort.rs
+msgid "“Out” control points"
+msgstr "„Aus“-Griffpunkte"
+
+#: src/studio/distort.rs
+msgid "A positive angle twists clockwise: most in the middle, not at all at the corners"
+msgstr "Ein positiver Winkel dreht im Uhrzeigersinn: in der Mitte am stärksten, an den Ecken gar nicht"
+
+#: src/studio/distort.rs
+msgid "Ridges"
+msgstr "Zacken"
+
+#: src/studio/distort.rs
+msgid "How many on each segment of the path"
+msgstr "Wie viele auf jedem Segment des Pfads"
+
+#: src/studio/distort.rs
+msgid "Distort & Transform works on shapes: turn text into outlines first (Type › Create Outlines)."
+msgstr "Verzerren und transformieren wirkt auf Formen: Wandle Text zuerst in Pfade um (Schrift › In Pfade umwandeln)."
+
+#: src/studio/distort.rs
+msgid "Nothing selected has an effect to remove."
+msgstr "Nichts Ausgewähltes hat einen Effekt zum Entfernen."
+
+#: src/studio/distort.rs
+msgid "Effect removed."
+msgstr "Effekt entfernt."
+
+#: src/studio/distort.rs
+msgid "Couldn't distort: {error}"
+msgstr "Verzerren fehlgeschlagen: {error}"
+
+#: src/studio/distort.rs
+msgid "Distort together"
+msgstr "Gemeinsam verzerren"
+
+#: src/studio/distort.rs
+msgid "As one shape, by the bounds of the whole selection, rather than each by its own"
+msgstr "Als eine Form, nach den Grenzen der ganzen Auswahl, statt jedes nach seinen eigenen"
+
+#: src/studio/distort.rs
+msgid "{n} point."
+msgid_plural "{n} points."
+msgstr[0] "{n} Punkt."
+msgstr[1] "{n} Punkte."
+
+#: src/studio/distort.rs
+msgid "Takes the place of {effect}."
+msgstr "Ersetzt {effect}."
+
+#: src/studio/distort.rs
+msgid "{effect} on {n} path."
+msgid_plural "{effect} on {n} paths."
+msgstr[0] "{effect}: {n} Pfad."
+msgstr[1] "{effect}: {n} Pfade."
 
 #: src/studio/dock.rs
 msgid "Setup"
@@ -3041,6 +3573,14 @@ msgid "Separate {panel}"
 msgstr "„{panel}“ abtrennen"
 
 #: src/studio/dock.rs
+msgid "Compact Layout"
+msgstr "Kompakte Anordnung"
+
+#: src/studio/dock.rs src/studio/settings.rs
+msgid "Compact has slimmer bars, and panels that fit a narrow dock, leaving more of the window to your design."
+msgstr "Kompakt hat schmalere Leisten und Bedienfelder, die in ein schmales Dock passen, und lässt deinem Design mehr vom Fenster."
+
+#: src/studio/dock.rs
 msgid "Hide Panel"
 msgstr "Ausblenden"
 
@@ -3116,6 +3656,26 @@ msgstr "Ebenen eines Garns werden wieder auf dem kürzesten Weg gestickt."
 msgid "No layers yet. Open or drop an SVG, add text, or draw with the pen."
 msgstr "Noch keine Ebenen. Öffne oder zieh eine SVG-Datei hierher, füge Text hinzu oder zeichne mit dem Zeichenstift."
 
+#: src/studio/dock.rs src/studio/reference_images.rs
+msgid "Opacity"
+msgstr "Deckkraft"
+
+#: src/studio/dock.rs
+msgid "Image opacity"
+msgstr "Deckkraft des Bildes"
+
+#: src/studio/dock.rs
+msgid "hidden"
+msgstr "ausgeblendet"
+
+#: src/studio/dock.rs src/studio/reference_images.rs
+msgid "Show"
+msgstr "Einblenden"
+
+#: src/studio/dock.rs src/studio/reference_images.rs
+msgid "Unlock"
+msgstr "Entsperren"
+
 #: src/studio/dock.rs
 msgid "Change this block's thread"
 msgstr "Das Garn dieses Blocks ändern"
@@ -3187,8 +3747,8 @@ msgid "Letters"
 msgstr "Buchstaben"
 
 #: src/studio/dock.rs
-msgid "hidden"
-msgstr "ausgeblendet"
+msgid "{kind}: stitches edited by hand"
+msgstr "{kind}: Stiche von Hand bearbeitet"
 
 #: src/studio/dock.rs
 msgid "off"
@@ -3233,14 +3793,6 @@ msgstr "Nach diesem Objekt: ZigZag entscheidet"
 #: src/studio/dock.rs
 msgid "After this object"
 msgstr "Nach diesem Objekt"
-
-#: src/studio/dock.rs
-msgid "The last object in this thread: there's nothing after it to connect to"
-msgstr "Das letzte Objekt in diesem Faden: Danach gibt es nichts zu verbinden"
-
-#: src/studio/dock.rs src/studio/review.rs src/studio/sew.rs
-msgid "Stop"
-msgstr "Stopp"
 
 #: src/studio/dock.rs
 msgid "Layer name"
@@ -3298,6 +3850,26 @@ msgstr "Umbenannt in {name}."
 msgid "Couldn't rename it: {error}."
 msgstr "Umbenennen fehlgeschlagen: {error}."
 
+#: src/studio/dock.rs src/studio/review.rs src/studio/sew.rs
+msgid "Stop"
+msgstr "Stopp"
+
+#: src/studio/dock.rs src/studio/widgets.rs
+msgid "Fewer Stitch Types"
+msgstr "Weniger Sticharten"
+
+#: src/studio/dock.rs src/studio/widgets.rs
+msgid "More Stitch Types"
+msgstr "Weitere Sticharten"
+
+#: src/studio/dock.rs
+msgid "Click again to turn its stitching off."
+msgstr "Noch einmal klicken, um das Sticken auszuschalten."
+
+#: src/studio/dock.rs src/studio/settings.rs
+msgid "Rename"
+msgstr "Umbenennen"
+
 #: src/studio/dock.rs
 msgid "Nothing selected"
 msgstr "Nichts ausgewählt"
@@ -3333,28 +3905,36 @@ msgstr[0] "{count} Stich"
 msgstr[1] "{count} Stiche"
 
 #: src/studio/dock.rs
-msgid "Showing {name}'s settings. Stitch types apply to all."
-msgstr "Zeigt die Einstellungen von {name}. Sticharten gelten für alle."
+msgid "The selected objects have different stitch types. Pick one to use it for all of them."
+msgstr "Die ausgewählten Objekte haben verschiedene Sticharten. Wähle eine für alle."
 
 #: src/studio/dock.rs
-msgid "Click again to turn its stitching off."
-msgstr "Noch einmal klicken, um das Sticken auszuschalten."
+msgid "{n} of the {count} selected can have this stitch type."
+msgstr "{n} der {count} ausgewählten können diese Stichart haben."
 
 #: src/studio/dock.rs
 msgid "Off: not stitched. Pick a stitch type to stitch it."
 msgstr "Aus: wird nicht gestickt. Wähle eine Stichart, um es zu sticken."
 
-#: src/studio/dock.rs src/studio/rotate.rs src/studio/shapes.rs
-msgid "Angle"
-msgstr "Winkel"
+#: src/studio/dock.rs
+msgid "Draw it in to {width} mm where it's wider, so one stitch goes right across it"
+msgstr "Zieht sie auf {width} mm ein, wo sie breiter ist, damit ein Stich ganz hinübergeht"
 
 #: src/studio/dock.rs
-msgid "Draw"
-msgstr "Zeichnen"
+msgid "Drag across the shape to set the angle; click its line to add points and bend it (G)"
+msgstr "Über die Form ziehen, um den Winkel festzulegen; auf ihre Linie klicken, um Punkte hinzuzufügen und sie zu biegen (G)"
 
 #: src/studio/dock.rs
-msgid "Drag across the shape to set the angle (G)"
-msgstr "Über die Form ziehen, um den Winkel festzulegen (G)"
+msgid "Sew Straight"
+msgstr "Gerade sticken"
+
+#: src/studio/dock.rs
+msgid "Follow Shape"
+msgstr "Form folgen"
+
+#: src/studio/dock.rs
+msgid "Lay the line down the middle of the shape: its rows run the way the shape does, round its bends"
+msgstr "Legt die Linie durch die Mitte der Form: Ihre Reihen laufen wie die Form, auch um ihre Biegungen"
 
 #: src/studio/dock.rs src/studio/swatches.rs
 msgid "Spacing"
@@ -3368,13 +3948,13 @@ msgstr "Reihenabstand: kleiner ist dichter"
 msgid "Fade"
 msgstr "Verlauf"
 
-#: src/studio/dock.rs
-msgid "Opens the rows up across the shape, down to bare cloth at 100%"
-msgstr "Öffnet die Reihen über die Form hinweg, bei 100 % bis zum bloßen Stoff"
-
 #: src/studio/dock.rs src/studio/layout.rs src/studio/lettering.rs
 msgid "Flip"
 msgstr "Spiegeln"
+
+#: src/studio/dock.rs
+msgid "Opens the rows up across the shape, down to bare cloth at 100%"
+msgstr "Öffnet die Reihen über die Form hinweg, bei 100 % bis zum bloßen Stoff"
 
 #: src/studio/dock.rs
 msgid "Fade from the other side"
@@ -3397,16 +3977,29 @@ msgid "Extends rows at the edges to counter fabric pulling in"
 msgstr "Verlängert die Reihen an den Rändern, damit sich der Stoff nicht zusammenzieht"
 
 #: src/studio/dock.rs
-msgid "Underlay"
-msgstr "Unterlage"
+msgid "Edge walk"
+msgstr "Randlauf"
 
 #: src/studio/dock.rs
-msgid "Edge walk + rows"
-msgstr "Randlauf + Reihen"
+msgid "A run just inside the edge: keeps the edges from curling"
+msgstr "Ein Geradstich knapp innerhalb des Rands: verhindert, dass sich die Ränder wellen"
 
 #: src/studio/dock.rs
-msgid "Stabilizing rows"
-msgstr "Stabilisierende Reihen"
+msgctxt "underlay"
+msgid "Rows"
+msgstr "Reihen"
+
+#: src/studio/dock.rs
+msgid "Sparse rows across the fill's: hold the cloth flat under it"
+msgstr "Lockere Reihen quer zu denen der Füllung: halten den Stoff darunter flach"
+
+#: src/studio/dock.rs
+msgid "What this fabric needs: an edge walk and rows"
+msgstr "Was dieser Stoff braucht: Randlauf und Reihen"
+
+#: src/studio/dock.rs
+msgid "What this fabric needs: rows"
+msgstr "Was dieser Stoff braucht: Reihen"
 
 #: src/studio/dock.rs
 msgid "Longest stitch along the motif"
@@ -3440,10 +4033,6 @@ msgstr "Überlappend"
 #: src/studio/dock.rs
 msgid "This text is set to overlapping strokes, which are no longer offered: they leave more seams and piled satin than columns. Strokes puts it back."
 msgstr "Dieser Text ist auf überlappende Striche eingestellt, die nicht mehr angeboten werden: Sie hinterlassen mehr Nähte und aufgetürmten Satinstich als Säulen. „Striche“ stellt ihn zurück."
-
-#: src/studio/dock.rs src/studio/layout.rs src/studio/shapes.rs
-msgid "Corners"
-msgstr "Ecken"
 
 #: src/studio/dock.rs src/studio/trace_ui.rs
 msgid "Auto"
@@ -3495,14 +4084,6 @@ msgstr "Abstand zwischen den Zickzackstichen (automatisch an die Breite angepass
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Zusätzliche Breite pro Seite; Satinstiche ziehen sich schmaler zusammen als gezeichnet"
 
-#: src/studio/dock.rs src/studio/settings.rs
-msgid "Automatic"
-msgstr "Automatisch"
-
-#: src/studio/dock.rs
-msgid "None under {width} mm on this fabric, center walk to 4 mm, contour + zigzag above"
-msgstr "Keine unter {width} mm auf diesem Stoff, Mittellauf bis 4 mm, darüber Kontur + Zickzack"
-
 #: src/studio/dock.rs
 msgctxt "underlay"
 msgid "Center"
@@ -3525,6 +4106,10 @@ msgid "Sparse zigzag: lifts and supports wide columns"
 msgstr "Lockerer Zickzack: hebt und stützt breite Säulen"
 
 #: src/studio/dock.rs
+msgid "None under {width} mm on this fabric, center walk to 4 mm, contour + zigzag above"
+msgstr "Keine unter {width} mm auf diesem Stoff, Mittellauf bis 4 mm, darüber Kontur + Zickzack"
+
+#: src/studio/dock.rs
 msgid "Curves"
 msgstr "Kurven"
 
@@ -3535,6 +4120,10 @@ msgstr "Kurze Stiche"
 #: src/studio/dock.rs
 msgid "Shortens every other stitch on the inside of tight curves"
 msgstr "Verkürzt jeden zweiten Stich an der Innenseite enger Kurven"
+
+#: src/studio/dock.rs src/studio/settings.rs src/studio/simplify.rs src/studio/stitch_edit.rs
+msgid "Stitches"
+msgstr "Stiche"
 
 #: src/studio/dock.rs
 msgid "Even"
@@ -3600,6 +4189,10 @@ msgstr "Abdeckung"
 msgid "Satin cover width"
 msgstr "Breite der Satinabdeckung"
 
+#: src/studio/dock.rs src/studio/stitch_edit.rs
+msgid "Underlay"
+msgstr "Unterlage"
+
 #: src/studio/dock.rs
 msgid "Under the cover"
 msgstr "Unter der Abdeckung"
@@ -3623,6 +4216,10 @@ msgstr "Größe jedes X"
 #: src/studio/dock.rs
 msgid "Stripes"
 msgstr "Streifen"
+
+#: src/studio/dock.rs
+msgid "The selected objects have different stripes"
+msgstr "Die ausgewählten Objekte haben verschiedene Streifen"
 
 #: src/studio/dock.rs
 msgid "Remove this stripe"
@@ -3682,24 +4279,24 @@ msgid "Click on the outline where this object should finish (the thread goes on 
 msgstr "Klicke auf die Umrandung, wo dieses Objekt enden soll (von dort geht der Faden weiter)"
 
 #: src/studio/dock.rs
-msgid "Clear"
-msgstr "Entfernen"
-
-#: src/studio/dock.rs
 msgid "Let the planner choose where to start and end"
 msgstr "Den Planer Anfang und Ende wählen lassen"
+
+#: src/studio/dock.rs
+msgid "Clear"
+msgstr "Entfernen"
 
 #: src/studio/dock.rs src/studio/review.rs
 msgid "Before"
 msgstr "Vorher"
 
-#: src/studio/dock.rs
-msgid "Cut before this object if a thread is running; turn off to let the planner decide"
-msgstr "Vor diesem Objekt schneiden, wenn ein Faden läuft; ausschalten, um den Planer entscheiden zu lassen"
-
 #: src/studio/dock.rs src/studio/review.rs
 msgid "After"
 msgstr "Nachher"
+
+#: src/studio/dock.rs
+msgid "Cut before this object if a thread is running; turn off to let the planner decide"
+msgstr "Vor diesem Objekt schneiden, wenn ein Faden läuft; ausschalten, um den Planer entscheiden zu lassen"
 
 #: src/studio/dock.rs
 msgid "Cut the thread after this object, even if the next one is close"
@@ -3745,7 +4342,7 @@ msgstr "Klicke auf die Umrandung des Objekts, wo es enden soll. Esc bricht ab."
 msgid "Fabric"
 msgstr "Stoff"
 
-#: src/studio/dock.rs
+#: src/studio/dock.rs src/studio/layout.rs
 msgid "Hoop"
 msgstr "Rahmen"
 
@@ -3806,12 +4403,6 @@ msgstr "Vorschau auf"
 msgid "Your hat's color, for the preview (saved with the design; doesn't change the stitches)"
 msgstr "Die Farbe deiner Kappe, für die Vorschau (wird mit dem Design gespeichert; ändert die Stiche nicht)"
 
-#: src/studio/dock.rs
-msgid "{n} more setting: Show advanced settings, in Settings › General."
-msgid_plural "{n} more settings: Show advanced settings, in Settings › General."
-msgstr[0] "{n} weitere Einstellung: „Erweiterte Einstellungen anzeigen“ unter Einstellungen › Allgemein."
-msgstr[1] "{n} weitere Einstellungen: „Erweiterte Einstellungen anzeigen“ unter Einstellungen › Allgemein."
-
 #: src/studio/dock.rs src/studio/lasso.rs
 msgid "Nothing selected."
 msgstr "Nichts ausgewählt."
@@ -3839,16 +4430,24 @@ msgid "No cuts"
 msgstr "Ohne Schnitt"
 
 #: src/studio/dock.rs
-msgid "Pattern"
-msgstr "Muster"
+msgid "Layer Options"
+msgstr "Ebenenoptionen"
 
 #: src/studio/dock.rs
-msgid "None. Draw a small line, select it with this shape, and choose Object › Use as Motif."
-msgstr "Keins. Zeichne eine kleine Linie, wähle sie zusammen mit dieser Form aus und wähle Objekt › Als Motiv verwenden."
+msgid "The last object in this thread: the thread ends here anyway"
+msgstr "Das letzte Objekt in diesem Faden: Der Faden endet hier ohnehin"
 
-#: src/studio/dock.rs src/studio/wlan.rs
-msgid "Remove"
-msgstr "Entfernen"
+#: src/studio/dock.rs src/studio/settings.rs
+msgid "None"
+msgstr "Keine"
+
+#: src/studio/dock.rs src/studio/settings.rs
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/studio/dock.rs
+msgid "Pattern"
+msgstr "Muster"
 
 #: src/studio/dock.rs
 msgid "Back to a plain fill"
@@ -3857,6 +4456,14 @@ msgstr "Normaler Füllstich"
 #: src/studio/dock.rs
 msgid "Take the motif off (it stops sewing)"
 msgstr "Das Motiv entfernen (es wird nicht mehr gestickt)"
+
+#: src/studio/dock.rs src/studio/wlan.rs
+msgid "Remove"
+msgstr "Entfernen"
+
+#: src/studio/dock.rs
+msgid "None. Draw a small line, select it with this shape, and choose Object › Use as Motif."
+msgstr "Keins. Zeichne eine kleine Linie, wähle sie zusammen mit dieser Form aus und wähle Objekt › Als Motiv verwenden."
 
 #: src/studio/dock.rs
 msgid "How big the motif is (its longer side)"
@@ -3911,6 +4518,10 @@ msgstr[0] "Pipette: {n} Objekt hat den Faden und die Sticheinstellungen bekommen
 msgstr[1] "Pipette: {n} Objekte haben den Faden und die Sticheinstellungen bekommen."
 
 #: src/studio/file_dialog.rs
+msgid "A file dialog is open. Press Esc here to cancel it."
+msgstr "Ein Dateidialog ist geöffnet. Esc drücken, um ihn hier abzubrechen."
+
+#: src/studio/file_dialog.rs
 msgid "Exported {file}"
 msgstr "{file} exportiert"
 
@@ -3941,6 +4552,10 @@ msgstr "Formerstellungs-Werkzeuge"
 #: src/studio/flyout.rs
 msgid "Eyedropper Tools"
 msgstr "Pipetten-Werkzeuge"
+
+#: src/studio/flyout.rs
+msgid "Type Tools"
+msgstr "Text-Werkzeuge"
 
 #: src/studio/flyout.rs
 msgid "{tool} Tool"
@@ -3974,7 +4589,7 @@ msgstr "der Download von {font} passte nicht zum Katalog (vielleicht wurde er ab
 msgid "there's no settings folder to keep it in"
 msgstr "es gibt keinen Einstellungsordner, um sie abzulegen"
 
-#: src/studio/fonts.rs src/studio/sew.rs
+#: src/studio/fonts.rs
 msgid "{list} and {last}"
 msgstr "{list} und {last}"
 
@@ -4051,16 +4666,18 @@ msgstr[0] "vor {n} Tag"
 msgstr[1] "vor {n} Tagen"
 
 #: src/studio/history.rs
-msgid "Image"
-msgstr "Bild"
-
-#: src/studio/history.rs
 msgid "The agent is working: open an earlier chat once it's done."
 msgstr "Der Agent arbeitet: Öffne einen früheren Chat, wenn er fertig ist."
 
 #: src/studio/history.rs
 msgid "This chat was with {agent}: {now} will start a new session from here."
 msgstr "Dieser Chat war mit {agent}: {now} beginnt von hier an eine neue Sitzung."
+
+#: src/studio/lasso.rs
+msgid "{n} needle point selected."
+msgid_plural "{n} needle points selected."
+msgstr[0] "{n} Einstichpunkt ausgewählt."
+msgstr[1] "{n} Einstichpunkte ausgewählt."
 
 #: src/studio/lasso.rs
 msgid "{n} point of {object} selected."
@@ -4075,8 +4692,12 @@ msgstr[0] "{n} Objekt ausgewählt."
 msgstr[1] "{n} Objekte ausgewählt."
 
 #: src/studio/layout.rs
-msgid "Reference point"
-msgstr "Bezugspunkt"
+msgid "W"
+msgstr "B"
+
+#: src/studio/layout.rs
+msgid "H"
+msgstr "H"
 
 #: src/studio/layout.rs
 msgid "Reference point: X and Y show this point; resizing keeps it in place"
@@ -4097,10 +4718,6 @@ msgstr "Auswahl auf {percent} % ({size}) skaliert, damit sie in den Rahmen {hoop
 #: src/studio/layout.rs
 msgid "Scaled the design to {percent}% ({size}) to fit the {hoop} hoop."
 msgstr "Design auf {percent} % ({size}) skaliert, damit es in den Rahmen {hoop} passt."
-
-#: src/studio/layout.rs
-msgid "Couldn't change it: {error}"
-msgstr "Konnte es nicht ändern: {error}"
 
 #: src/studio/layout.rs
 msgid "object"
@@ -4143,6 +4760,26 @@ msgstr[1] "In {n} Objekte zerlegt, gruppiert. Jedes hat jetzt eigene Sticheinste
 #: src/studio/layout.rs
 msgid "Couldn't release: {error}"
 msgstr "Zurückwandeln fehlgeschlagen: {error}"
+
+#: src/studio/layout.rs
+msgid "Narrowed {n} stroke to what satin sews: a stitch right across it now."
+msgid_plural "Narrowed {n} strokes to what satin sews: a stitch right across them now."
+msgstr[0] "{n} Strich auf Satinbreite verengt: Jetzt geht ein Stich ganz hinüber."
+msgstr[1] "{n} Striche auf Satinbreite verengt: Jetzt geht ein Stich ganz hinüber."
+
+#: src/studio/layout.rs
+msgid "Couldn't narrow: {error}"
+msgstr "Verengen fehlgeschlagen: {error}"
+
+#: src/studio/layout.rs
+msgid "{n} fill's rows follow its shape now. Its line is a path: the Fill Angle tool (G) and the path tools edit it."
+msgid_plural "{n} fills' rows follow their shapes now. Each line is a path: the Fill Angle tool (G) and the path tools edit it."
+msgstr[0] "Die Reihen von {n} Füllung folgen jetzt ihrer Form. Ihre Linie ist ein Pfad: Das Füllwinkel-Werkzeug (G) und die Pfadwerkzeuge bearbeiten sie."
+msgstr[1] "Die Reihen von {n} Füllungen folgen jetzt ihren Formen. Jede Linie ist ein Pfad: Das Füllwinkel-Werkzeug (G) und die Pfadwerkzeuge bearbeiten sie."
+
+#: src/studio/layout.rs
+msgid "Couldn't follow the shape: {error}"
+msgstr "Der Form konnte nicht gefolgt werden: {error}"
 
 #: src/studio/layout.rs
 msgid "Outlined {n} line into shapes."
@@ -4271,6 +4908,10 @@ msgid "Couldn't paste: {error}"
 msgstr "Einfügen fehlgeschlagen: {error}"
 
 #: src/studio/layout.rs
+msgid "Deleted {object}, with the path it was on."
+msgstr "{object} gelöscht, zusammen mit dem zugehörigen Pfad."
+
+#: src/studio/layout.rs
 msgid "Deleted {object}."
 msgstr "{object} gelöscht."
 
@@ -4285,14 +4926,6 @@ msgstr "{angle}° Kopie"
 #: src/studio/layout.rs
 msgid "Position"
 msgstr "Position"
-
-#: src/studio/layout.rs
-msgid "W"
-msgstr "B"
-
-#: src/studio/layout.rs
-msgid "H"
-msgstr "H"
 
 #: src/studio/layout.rs
 msgid "Proportions locked"
@@ -4367,6 +5000,10 @@ msgid "Duplicated {object}."
 msgstr "{object} dupliziert."
 
 #: src/studio/lettering.rs
+msgid "Space between the letters at the cursor, or those selected ({keys} at the cursor)"
+msgstr "Abstand zwischen den Buchstaben am Cursor oder den ausgewählten ({keys} am Cursor)"
+
+#: src/studio/lettering.rs
 msgid "Search fonts"
 msgstr "Schrift suchen"
 
@@ -4427,8 +5064,8 @@ msgid "Kern"
 msgstr "Kerning"
 
 #: src/studio/lettering.rs
-msgid "The pair of letters to adjust (pairs already kerned are bold)"
-msgstr "Das Buchstabenpaar, das du anpassen willst (schon unterschnittene Paare sind fett)"
+msgid "With the Type tool, click between two letters, or select some, to set the space between them"
+msgstr "Klicke mit dem Textwerkzeug zwischen zwei Buchstaben oder wähle mehrere aus, um ihren Abstand einzustellen"
 
 #: src/studio/lettering.rs
 msgid "Leading"
@@ -4439,30 +5076,12 @@ msgid "Line spacing, as a multiple of the letter height"
 msgstr "Zeilenabstand als Vielfaches der Buchstabenhöhe"
 
 #: src/studio/lettering.rs
-msgid "Scale"
-msgstr "Skalierung"
+msgid "How wide the letters are stretched"
+msgstr "Wie breit die Buchstaben gezogen sind"
 
 #: src/studio/lettering.rs
-msgctxt "width, one letter"
-msgid "W"
-msgstr "B"
-
-#: src/studio/lettering.rs
-msgid "Horizontal scale"
-msgstr "Horizontale Skalierung"
-
-#: src/studio/lettering.rs
-msgctxt "height, one letter"
-msgid "H"
-msgstr "H"
-
-#: src/studio/lettering.rs
-msgid "Vertical scale"
-msgstr "Vertikale Skalierung"
-
-#: src/studio/lettering.rs
-msgid "Case"
-msgstr "Schreibung"
+msgid "Back to the font's own shape"
+msgstr "Zurück zur eigenen Form der Schrift"
 
 #: src/studio/lettering.rs src/studio/taskbar.rs
 msgid "Align Left"
@@ -4485,26 +5104,6 @@ msgid "On a path"
 msgstr "Auf einem Pfad"
 
 #: src/studio/lettering.rs
-msgid "Straighten"
-msgstr "Gerade machen"
-
-#: src/studio/lettering.rs
-msgid "Take the text off its path"
-msgstr "Den Text von seinem Pfad lösen"
-
-#: src/studio/lettering.rs
-msgid "Straight"
-msgstr "Gerade"
-
-#: src/studio/lettering.rs
-msgid "Over"
-msgstr "Oben"
-
-#: src/studio/lettering.rs
-msgid "Under"
-msgstr "Unten"
-
-#: src/studio/lettering.rs
 msgid "Arc Over"
 msgstr "Bogen oben"
 
@@ -4513,8 +5112,33 @@ msgid "Arc Under"
 msgstr "Bogen unten"
 
 #: src/studio/lettering.rs
+msgid "Straighten"
+msgstr "Begradigen"
+
+#: src/studio/lettering.rs
+msgid "Take the text off its path"
+msgstr "Den Text von seinem Pfad lösen"
+
+#: src/studio/lettering.rs
+msgid "Range"
+msgstr "Bereich"
+
+#: src/studio/lettering.rs
+msgid "Where along the path the text's room starts"
+msgstr "Wo auf dem Pfad der Platz für den Text beginnt"
+
+#: src/studio/lettering.rs
+msgid "Where along the path the text's room ends: letters that don't fit aren't sewn"
+msgstr "Wo auf dem Pfad der Platz für den Text endet: Buchstaben, die nicht passen, werden nicht gestickt"
+
+#: src/studio/lettering.rs
 msgid "Where along the path the text starts"
 msgstr "Wo auf dem Pfad der Text beginnt"
+
+#: src/studio/lettering.rs
+msgctxt "text on a path"
+msgid "Side"
+msgstr "Seite"
 
 #: src/studio/lettering.rs
 msgid "Letters on the other side of the path"
@@ -4567,6 +5191,10 @@ msgstr "Der Text folgt jetzt dem Pfad. „Versatz“ und „Spiegeln“ findest 
 #: src/studio/lettering.rs
 msgid "Couldn't put the text on the path: {error}"
 msgstr "Der Text konnte nicht auf den Pfad gesetzt werden: {error}"
+
+#: src/studio/lettering.rs
+msgid "Type your text, Esc when done. The path it's on is no longer sewn."
+msgstr "Tippe deinen Text, Esc, wenn du fertig bist. Der Pfad, auf dem er liegt, wird nicht mehr gestickt."
 
 #: src/studio/lettering.rs
 msgid "Type your text. Enter for a new line, Esc when done."
@@ -4751,10 +5379,6 @@ msgstr "„{name}“ aus der Cloud löschen?"
 #: src/studio/library.rs
 msgid "It's taken off zigzag.diy, with its earlier versions and any page it's shared on. A copy open here stays on this computer."
 msgstr "Es wird von zigzag.diy entfernt, mit seinen früheren Versionen und jeder Seite, auf der es geteilt ist. Eine hier geöffnete Kopie bleibt auf diesem Computer."
-
-#: src/studio/library.rs
-msgid "{name}: shared from File › Share…"
-msgstr "{name}: geteilt über Datei › Teilen …"
 
 #: src/studio/library.rs
 msgid "Delete “{name}” from the cloud…"
@@ -5242,13 +5866,13 @@ msgstr "Das Garn der Auswahl zu dieser Palette hinzufügen"
 msgid "Empty. Select an object and click + to add its thread."
 msgstr "Leer. Wähle ein Objekt aus und klicke auf +, um sein Garn hinzuzufügen."
 
-#: src/studio/path_edit.rs src/studio/pen.rs
-msgid "Couldn't edit the path: {error}"
-msgstr "Der Pfad konnte nicht bearbeitet werden: {error}"
+#: src/studio/path_edit.rs
+msgid "A connection's ends stay where the thread leaves one object and begins the next."
+msgstr "Die Enden einer Verbindung bleiben dort, wo der Faden ein Objekt verlässt und das nächste beginnt."
 
 #: src/studio/path_edit.rs
-msgid "Moved points."
-msgstr "Punkte verschoben."
+msgid "Couldn't edit the path: {error}"
+msgstr "Der Pfad konnte nicht bearbeitet werden: {error}"
 
 #: src/studio/path_edit.rs
 msgid "Reshaped the curve."
@@ -5257,10 +5881,6 @@ msgstr "Kurve verformt."
 #: src/studio/path_edit.rs
 msgid "Rounded the corners."
 msgstr "Ecken abgerundet."
-
-#: src/studio/path_edit.rs
-msgid "Made a smooth point."
-msgstr "Übergangspunkt erstellt."
 
 #: src/studio/path_edit.rs
 msgid "Made the corners sharp."
@@ -5285,10 +5905,6 @@ msgstr[0] "Ziehen rundet diese {n} Ecke ab."
 msgstr[1] "Ziehen rundet diese {n} Ecken ab."
 
 #: src/studio/path_edit.rs
-msgid "Made a corner point."
-msgstr "Eckpunkt erstellt."
-
-#: src/studio/path_edit.rs
 msgid "Already a corner: drag from it to pull out handles."
 msgstr "Schon eine Ecke: Zieh davon weg, um Griffe herauszuziehen."
 
@@ -5309,16 +5925,8 @@ msgid "Click a path's point to delete it."
 msgstr "Klick auf einen Punkt eines Pfads, um ihn zu löschen."
 
 #: src/studio/path_edit.rs
-msgid "Added a point."
-msgstr "Punkt hinzugefügt."
-
-#: src/studio/path_edit.rs
 msgid "Click on the outline to add a point there."
 msgstr "Klick auf die Kontur, um dort einen Punkt hinzuzufügen."
-
-#: src/studio/path_edit.rs
-msgid "Deleted a point."
-msgstr "Punkt gelöscht."
 
 #: src/studio/path_edit.rs
 msgid "Click on a point to delete it."
@@ -5341,6 +5949,10 @@ msgstr "Punkte verschoben."
 #: src/studio/path_edit.rs src/studio/pen.rs
 msgid "Converted the point."
 msgstr "Punkt umgewandelt."
+
+#: src/studio/path_text.rs
+msgid "Click a path, or a shape's edge, to put text along it."
+msgstr "Klicke auf einen Pfad oder den Rand einer Form, um Text darauf zu setzen."
 
 #: src/studio/path_tools.rs
 msgid "Drag along a selected path to smooth it: fewer points, smoother curves · drag again for more"
@@ -5395,10 +6007,6 @@ msgstr "Der Pfad konnte nicht geändert werden: {error}"
 #: src/studio/path_tools.rs
 msgid "Scrub from one open end to another to join them."
 msgstr "Fahr von einem offenen Ende zu einem anderen, um sie zu verbinden."
-
-#: src/studio/path_tools.rs src/studio/pen.rs
-msgid "Closed the path."
-msgstr "Pfad geschlossen."
 
 #: src/studio/path_tools.rs
 msgid "Joined."
@@ -5513,12 +6121,6 @@ msgid "Removed {list}."
 msgstr "Entfernt: {list}."
 
 #: src/studio/pen.rs
-msgid "Extended the path ({n} point)."
-msgid_plural "Extended the path ({n} points)."
-msgstr[0] "Pfad verlängert ({n} Punkt)."
-msgstr[1] "Pfad verlängert ({n} Punkte)."
-
-#: src/studio/pen.rs
 msgid "Couldn't extend the path: {error}"
 msgstr "Der Pfad konnte nicht verlängert werden: {error}"
 
@@ -5543,6 +6145,30 @@ msgstr[1] "Pfade verbunden ({n} Punkte)."
 #: src/studio/pen.rs
 msgid "Couldn't join the paths: {error}"
 msgstr "Die Pfade konnten nicht verbunden werden: {error}"
+
+#: src/studio/reference_images.rs
+msgid "Couldn't read the reference image. Check that the file is available."
+msgstr "Das Referenzbild konnte nicht gelesen werden. Prüfe, ob die Datei verfügbar ist."
+
+#: src/studio/reference_images.rs
+msgid "The reference image is too large. Choose a file smaller than 32 MB."
+msgstr "Das Referenzbild ist zu groß. Wähle eine Datei mit weniger als 32 MB."
+
+#: src/studio/reference_images.rs
+msgid "Couldn't import the reference image. Choose a PNG, JPEG, WebP, GIF, BMP or TIFF image."
+msgstr "Das Referenzbild konnte nicht importiert werden. Wähle ein PNG-, JPEG-, WebP-, GIF-, BMP- oder TIFF-Bild."
+
+#: src/studio/reference_images.rs
+msgid "Couldn't import the reference image. Please try again."
+msgstr "Das Referenzbild konnte nicht importiert werden. Versuche es erneut."
+
+#: src/studio/reference_images.rs
+msgid "A reference image is already being imported. Wait for it to finish."
+msgstr "Ein Referenzbild wird bereits importiert. Warte, bis der Import abgeschlossen ist."
+
+#: src/studio/reference_images.rs
+msgid "Reference image added and locked. Right-click it in Layers to unlock it or change its opacity."
+msgstr "Referenzbild hinzugefügt und gesperrt. Klicke es unter „Ebenen“ mit der rechten Maustaste an, um es zu entsperren oder seine Deckkraft zu ändern."
 
 #: src/studio/review.rs
 msgid "Annotate"
@@ -5711,10 +6337,6 @@ msgid "Click to set the reference point · drag to rotate · Shift: 45° steps �
 msgstr "Klicken setzt den Bezugspunkt · Ziehen dreht · Umschalt: 45°-Schritte · Alt: eine Kopie · Alt-Klick für einen genauen Winkel"
 
 #: src/studio/rotate.rs
-msgid "A positive angle turns clockwise, as in the Transform panel"
-msgstr "Ein positiver Winkel dreht im Uhrzeigersinn, wie im Bedienfeld „Transformieren“"
-
-#: src/studio/rotate.rs
 msgid "Copy (make a transformed copy)"
 msgstr "Kopieren (transformierte Kopie erstellen)"
 
@@ -5802,11 +6424,7 @@ msgstr "Maschinenname"
 msgid "Rename {name}"
 msgstr "{name} umbenennen"
 
-#: src/studio/settings.rs
-msgid "Rename"
-msgstr "Umbenennen"
-
-#: src/studio/settings.rs src/studio/sew.rs
+#: src/studio/settings.rs src/studio/sew.rs src/studio/stitch_edit.rs
 msgid "Done"
 msgstr "Fertig"
 
@@ -5825,10 +6443,6 @@ msgstr "Vor und zurück"
 #: src/studio/settings.rs
 msgid "Triangle"
 msgstr "Dreieck"
-
-#: src/studio/settings.rs
-msgid "None"
-msgstr "Keine"
 
 #: src/studio/settings.rs
 msgid "Settings"
@@ -5934,10 +6548,6 @@ msgstr "Höhe des neuen Rahmens"
 msgid "Add Hoop"
 msgstr "Hinzufügen"
 
-#: src/studio/settings.rs src/studio/simplify.rs
-msgid "Stitches"
-msgstr "Stiche"
-
 #: src/studio/settings.rs
 msgid "Min stitch"
 msgstr "Kürzester Stich"
@@ -5991,6 +6601,10 @@ msgid "Translations are new: some panels are still in English. Agents, and the f
 msgstr "Die Übersetzungen sind neu: Manche Bedienfelder sind noch auf Englisch. Agenten und die Dateien, die ZigZag erstellt, verwenden Englisch."
 
 #: src/studio/settings.rs
+msgid "Translations are new: some panels are still in English. The files ZigZag makes use English."
+msgstr "Die Übersetzungen sind neu: Manche Bedienfelder sind noch auf Englisch. Die Dateien, die ZigZag erstellt, verwenden Englisch."
+
+#: src/studio/settings.rs
 msgid "Measurements"
 msgstr "Maße"
 
@@ -6005,6 +6619,10 @@ msgstr "Erweiterte Einstellungen anzeigen"
 #: src/studio/settings.rs
 msgid "Off, the Stitch and Document panels show the few settings most designs need, and the fabric sets the rest. A setting that's been changed still shows."
 msgstr "Aus zeigen die Bedienfelder „Stich“ und „Dokument“ nur die wenigen Einstellungen, die die meisten Designs brauchen; den Rest bestimmt der Stoff. Eine geänderte Einstellung bleibt sichtbar."
+
+#: src/studio/settings.rs
+msgid "More, at the bottom of a panel, has the rest. The Compact layout always keeps its less used settings there."
+msgstr "„Mehr“ unten in einem Bedienfeld zeigt die übrigen. In der kompakten Anordnung sind selten genutzte Einstellungen immer dort."
 
 #: src/studio/settings.rs
 msgid "Appearance"
@@ -6043,8 +6661,16 @@ msgid "Compact"
 msgstr "Kompakt"
 
 #: src/studio/settings.rs
-msgid "Compact has slimmer bars, and panels that fit a narrow dock, leaving more of the window to your design."
-msgstr "Kompakt hat schmalere Leisten und Bedienfelder, die in ein schmales Dock passen, und lässt deinem Design mehr vom Fenster."
+msgid "AI"
+msgstr "KI"
+
+#: src/studio/settings.rs
+msgid "Features"
+msgstr "Funktionen"
+
+#: src/studio/settings.rs
+msgid "Use AI features"
+msgstr "KI-Funktionen verwenden"
 
 #: src/studio/settings.rs
 msgid "Performance"
@@ -6234,6 +6860,10 @@ msgstr "Sticken"
 #: src/studio/sew.rs
 msgid "Sending {percent}%"
 msgstr "Senden {percent} %"
+
+#: src/studio/sew.rs
+msgid "Hold the thread's end lightly as it starts. After 5 or 6 stitches press Start/Stop, trim the end, and press Start again."
+msgstr "Halte das Fadenende beim Start leicht fest. Drücke nach 5 oder 6 Stichen Start/Stopp, schneide das Ende ab und drücke wieder Start."
 
 #: src/studio/sew.rs
 msgid "Looking for the Skitch…"
@@ -6658,36 +7288,6 @@ msgid "Since service"
 msgstr "Seit der Wartung"
 
 #: src/studio/sew.rs
-msgid "Settings bytes"
-msgstr "Einstellungsbytes"
-
-#: src/studio/sew.rs
-msgid "To work out what these mean: read them, change one setting in Artspira (disconnect here first), reconnect and read again."
-msgstr "Um herauszufinden, was sie bedeuten: Lies sie, ändere eine Einstellung in Artspira (trenne hier vorher die Verbindung), verbinde dich erneut und lies noch einmal."
-
-#: src/studio/sew.rs
-msgid "What you changed in Artspira"
-msgstr "Was du in Artspira geändert hast"
-
-#: src/studio/sew.rs
-msgid "Read"
-msgstr "Lesen"
-
-#: src/studio/sew.rs
-msgid "(no label)"
-msgstr "(ohne Bezeichnung)"
-
-#: src/studio/sew.rs
-msgid "Changed: byte {bytes}"
-msgid_plural "Changed: bytes {bytes}"
-msgstr[0] "Geändert: Byte {bytes}"
-msgstr[1] "Geändert: Bytes {bytes}"
-
-#: src/studio/sew.rs
-msgid "Kept in {path}"
-msgstr "Gespeichert in {path}"
-
-#: src/studio/sew.rs
 msgid "Change thread: {thread}"
 msgstr "Garn wechseln: {thread}"
 
@@ -7099,10 +7699,6 @@ msgid "Layers in one thread that touch become one shape, whatever they're sewn a
 msgstr "Ebenen in einem Garn, die sich berühren, werden eine Form, egal wie sie gestickt werden: die wenigsten Stiche, aber Details im selben Garn gehen verloren."
 
 #: src/studio/simplify.rs
-msgid "Reset"
-msgstr "Zurücksetzen"
-
-#: src/studio/simplify.rs
 msgid "Back to the design as it was"
 msgstr "Zurück zum Design, wie es war"
 
@@ -7267,6 +7863,78 @@ msgstr "Stoff auflegen"
 #: src/studio/stitch_bar.rs
 msgid "Trim the fabric"
 msgstr "Stoff zuschneiden"
+
+#: src/studio/stitch_edit.rs
+msgid "Select one object to edit its stitches."
+msgstr "Wähle ein Objekt aus, um seine Stiche zu bearbeiten."
+
+#: src/studio/stitch_edit.rs
+msgid "Text is edited as text. Type › Create Outlines makes shapes of it, whose stitches can be edited."
+msgstr "Text wird als Text bearbeitet. Schrift › In Pfade umwandeln macht Formen daraus, deren Stiche sich bearbeiten lassen."
+
+#: src/studio/stitch_edit.rs
+msgid "This object isn't sewn: it has no stitches to edit."
+msgstr "Dieses Objekt wird nicht gestickt: Es hat keine Stiche zum Bearbeiten."
+
+#: src/studio/stitch_edit.rs
+msgid "This object is sewn in several threads or steps: its stitches can't be edited one by one."
+msgstr "Dieses Objekt wird in mehreren Garnen oder Schritten gestickt: Seine Stiche lassen sich nicht einzeln bearbeiten."
+
+#: src/studio/stitch_edit.rs
+msgid "This object's stitches can't be edited one by one."
+msgstr "Die Stiche dieses Objekts lassen sich nicht einzeln bearbeiten."
+
+#: src/studio/stitch_edit.rs
+msgid "Editing the stitches of \"{name}\". Drag a needle point to move it; + adds one, - takes one out. Esc when done."
+msgstr "Stiche von „{name}“ werden bearbeitet. Ziehe einen Einstichpunkt, um ihn zu bewegen; + fügt einen hinzu, - entfernt einen. Esc, wenn du fertig bist."
+
+#: src/studio/stitch_edit.rs
+msgid "The stitches are still being worked out. Try again in a moment."
+msgstr "Die Stiche werden noch berechnet. Versuche es gleich noch einmal."
+
+#: src/studio/stitch_edit.rs
+msgid "That edit wasn't kept: needle points can be moved, added and taken out here."
+msgstr "Diese Änderung wurde nicht übernommen: Einstichpunkte lassen sich hier bewegen, hinzufügen und entfernen."
+
+#: src/studio/stitch_edit.rs
+msgid "An object keeps at least two needle points. To leave it out, set it to Don't Stitch."
+msgstr "Ein Objekt behält mindestens zwei Einstichpunkte. Um es auszulassen, stelle es auf Nicht sticken."
+
+#: src/studio/stitch_edit.rs
+msgid "{what} This object is now sewn as edited: changing its shape or a stitch setting makes its stitches again."
+msgstr "{what} Dieses Objekt wird jetzt wie bearbeitet gestickt: Ändert sich seine Form oder eine Sticheinstellung, werden seine Stiche neu erzeugt."
+
+#: src/studio/stitch_edit.rs
+msgid "Couldn't edit: {error}"
+msgstr "Bearbeiten nicht möglich: {error}"
+
+#: src/studio/stitch_edit.rs
+msgid "Discarded the stitch edits of {n} object: its stitches are made again."
+msgid_plural "Discarded the stitch edits of {n} objects: their stitches are made again."
+msgstr[0] "Stichänderungen von {n} Objekt verworfen: Seine Stiche werden neu erzeugt."
+msgstr[1] "Stichänderungen von {n} Objekten verworfen: Ihre Stiche werden neu erzeugt."
+
+#: src/studio/stitch_edit.rs
+msgid "The stitch edits of {n} object are gone: its stitches were made again. Undo brings them back."
+msgid_plural "The stitch edits of {n} objects are gone: their stitches were made again. Undo brings them back."
+msgstr[0] "Die Stichänderungen von {n} Objekt sind weg: Seine Stiche wurden neu erzeugt. Rückgängig bringt sie zurück."
+msgstr[1] "Die Stichänderungen von {n} Objekten sind weg: Ihre Stiche wurden neu erzeugt. Rückgängig bringt sie zurück."
+
+#: src/studio/stitch_edit.rs
+msgid "Leave this object's stitches (Esc)"
+msgstr "Stiche dieses Objekts verlassen (Esc)"
+
+#: src/studio/stitch_edit.rs
+msgid "Edit the underlay and the thread carried under the object as well as the stitching on top"
+msgstr "Auch die Unterlage und den unter dem Objekt mitgeführten Faden bearbeiten, nicht nur die Stiche obenauf"
+
+#: src/studio/stitch_edit.rs
+msgid "Discard Edits"
+msgstr "Änderungen verwerfen"
+
+#: src/studio/stitch_edit.rs
+msgid "Make this object's stitches from its shape and settings again"
+msgstr "Stiche dieses Objekts neu aus Form und Einstellungen erzeugen"
 
 #: src/studio/support.rs
 msgid "Your message is on its way to ZigZag's support."
@@ -7612,6 +8280,16 @@ msgid "Move Task Bar"
 msgstr "Taskleiste bewegen"
 
 #: src/studio/theme.rs
+msgctxt "panel"
+msgid "Less"
+msgstr "Weniger"
+
+#: src/studio/theme.rs
+msgctxt "panel"
+msgid "More"
+msgstr "Mehr"
+
+#: src/studio/theme.rs
 msgid "An advanced setting, shown because it's been changed. Reset to Defaults puts it back."
 msgstr "Eine erweiterte Einstellung, angezeigt, weil sie geändert wurde. „Standard wiederherstellen“ setzt sie zurück."
 
@@ -7716,8 +8394,8 @@ msgid "That route is straight: draw a line for it and use Route Thread Along Pat
 msgstr "Dieser Weg ist gerade: Zeichne eine Linie dafür und verwende „Faden entlang Pfad führen“."
 
 #: src/studio/tools.rs
-msgid "Reshape the yellow line, then Object › Route Thread Along Path."
-msgstr "Forme die gelbe Linie um, dann Objekt › Faden entlang Pfad führen."
+msgid "Reshape the green line, then Object › Route Thread Along Path."
+msgstr "Forme die grüne Linie um, dann Objekt › Faden entlang Pfad führen."
 
 #: src/studio/tools.rs
 msgid "Couldn't make its line: {error}"
@@ -7762,10 +8440,6 @@ msgstr "+{n}"
 #: src/studio/trace_ui.rs
 msgid "Colors"
 msgstr "Farben"
-
-#: src/studio/trace_ui.rs
-msgid "Detail"
-msgstr "Detail"
 
 #: src/studio/trace_ui.rs
 msgid "Ignore specks"
@@ -8256,6 +8930,10 @@ msgid "{name} covers an area, so it needs a filled shape. This object is a line.
 msgstr "{name} bedeckt eine Fläche und braucht daher eine gefüllte Form. Dieses Objekt ist eine Linie."
 
 #: src/studio/widgets.rs
+msgid "Multiple"
+msgstr "Mehrere"
+
+#: src/studio/widgets.rs
 msgid "Rows of stitches covering an area wider than ~7 mm."
 msgstr "Stichreihen, die eine Fläche breiter als ~7 mm bedecken."
 
@@ -8306,14 +8984,6 @@ msgstr "Dein eigenes Motiv, in Geradstichreihen wiederholt."
 #: src/studio/widgets.rs
 msgid "Not stitched."
 msgstr "Wird nicht gestickt."
-
-#: src/studio/widgets.rs
-msgid "Fewer Stitch Types"
-msgstr "Weniger Sticharten"
-
-#: src/studio/widgets.rs
-msgid "More Stitch Types"
-msgstr "Weitere Sticharten"
 
 #: src/studio/widgets.rs
 msgid "Saturation and brightness"

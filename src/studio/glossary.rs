@@ -35,13 +35,14 @@ pub struct ToolEntry {
 
 /// The tool strip's tools, top to bottom, each group's in its flyout's
 /// order.
-pub const TOOLS: [Tool; 22] = [
+pub const TOOLS: [Tool; 24] = [
     Tool::Select,
     Tool::Direct,
     Tool::Lasso,
     Tool::Hand,
     Tool::Pen,
     Tool::Curvature,
+    Tool::Column,
     Tool::AddAnchor,
     Tool::DeleteAnchor,
     Tool::Anchor,
@@ -58,6 +59,7 @@ pub const TOOLS: [Tool; 22] = [
     Tool::Eyedropper,
     Tool::Measure,
     Tool::Text,
+    Tool::TypeOnPath,
 ];
 
 const SELECTION: Option<&str> = Some("Direct Selection Tools");
@@ -65,6 +67,7 @@ const PEN: Option<&str> = Some("Pen Tools");
 const BRUSH: Option<&str> = Some("Brush Tools");
 const BUILD: Option<&str> = Some("Shape Builder Tools");
 const SAMPLE: Option<&str> = Some("Eyedropper Tools");
+const TYPE: Option<&str> = Some("Type Tools");
 
 pub fn tool(t: Tool) -> ToolEntry {
     let (name, key, group, summary, how): (_, _, _, _, &'static [&'static str]) = match t {
@@ -78,6 +81,9 @@ pub fn tool(t: Tool) -> ToolEntry {
                 "Drag a box around objects to select them all.",
                 "Drag a selected object to move it. Drag a handle on its box to resize it, or just outside a corner to turn it.",
                 "Double-click a group to work inside it; double-click empty canvas to come back out. Double-click lettering to edit its text.",
+                "Double-click any other object to edit its stitches (see Direct Selection); {Esc} comes back out.",
+                "Double-click a selected fill's yellow direction line to edit it with the Fill Angle tool.",
+                "A connection between two objects lights up under the pointer. Click it, then drag one of its points, or a stretch of it for a new point. Double-click a point to take it out.",
             ],
         ),
         Tool::Direct => (
@@ -89,6 +95,11 @@ pub fn tool(t: Tool) -> ToolEntry {
                 "Click an object to see its points. Drag a point, or a curve's handle, to reshape it.",
                 "Drag a segment between two points to move it.",
                 "{Shift}-click to select more than one point, then drag them together.",
+                "A selected fill's direction line, and the green connection the thread arrives by, are paths too: reshape them the same way. A connection's two ends stay put.",
+                "While points of the outline are picked, the direction line and the connection are out of the way: click the object, or off it, and they're back. With **View › Editable Stitch Direction** or **View › Editable Connections** off they're drawn still, and the pointer goes through them to the shape.",
+                "**Object › Edit Stitches**, or a double-click on an object, shows its needle points instead, the rest of the design dimmed. Drag one to move it, {Delete} takes the picked ones out, and the Add and Delete Anchor Point tools and the Lasso work on them too. {Esc}, or a double-click off the object, when done.",
+                "The points shown are the stitching on top. Tick **Underlay** in the bar above the canvas to edit the underlay and the thread carried under the object as well.",
+                "An object with edited stitches is sewn as you left them, and has a blue mark in Layers. Changing its shape or a stitch setting makes its stitches again; **Object › Discard Stitch Edits** does so on purpose.",
             ],
         ),
         Tool::Lasso => (
@@ -134,6 +145,22 @@ pub fn tool(t: Tool) -> ToolEntry {
                 "{alt}-click for a sharp corner. Double-click a point to change it between smooth and corner.",
                 "Drag a point and the whole curve follows.",
                 "Click the first point to close the shape, or press {Return} to end the line.",
+                "With a path selected: drag its points, double-click one to change it, click its outline to add a point, and press {Delete} to take the picked one out.",
+                "Click an end of an open path, then click on: the path goes on from there. Click its other end to close it.",
+            ],
+        ),
+        Tool::Column => (
+            "Satin Column",
+            "Shift+P",
+            PEN,
+            "Draw a satin as a ladder: its two edges, and the way its stitches lean.",
+            &[
+                "Click one edge of the column, then the other, and go on down it pair by pair.",
+                "Each pair is a rung: a stitch lies along it, and the stitches between turn from one rung to the next.",
+                "On Windows and Linux the clicks are Wilcom's and Hatch's: click for a corner point, right-click (or {alt}-click) for a curve point.",
+                "On a Mac they're Embrilliance's: click for a curve point, {alt}-click or Control-click for a corner; a right-click ends the column.",
+                "Drag a point to move it. Double-click it to turn it between corner and curve.",
+                "Press {Return} to end the column. Afterwards, Direct Selection moves a rung's ends or an edge's points.",
             ],
         ),
         Tool::AddAnchor => (
@@ -257,7 +284,9 @@ pub fn tool(t: Tool) -> ToolEntry {
             "Set the direction a fill's stitches run.",
             &[
                 "Select a fill, then drag across it in the direction you want the stitches to go.",
-                "{Shift} keeps to 15° steps. {Esc} when you're done.",
+                "Its line has a point at each end and one in its middle. Drag an end to turn the line, or the middle to bend it: the rows follow it, along a leaf, round a bend, in waves. Click the line for another point.",
+                "The line is a path. Direct Selection and the Pen's tools edit it too, and Follow Shape in the Stitch panel lays it down the middle of the shape.",
+                "{Shift} keeps the drag to 15° steps. {Esc} when you're done.",
                 "Stitches that follow the shape's direction, like the length of a leaf, catch the light better.",
             ],
         ),
@@ -286,13 +315,25 @@ pub fn tool(t: Tool) -> ToolEntry {
         Tool::Text => (
             "Type",
             "T",
-            None,
+            TYPE,
             "Add lettering.",
             &[
                 "Click where the text should go, and type. {Return} starts a new line; {Esc} finishes.",
                 "Click lettering to edit it.",
-                "Select a path first, then click it, to set your text along it.",
+                "Click an open line to set your text along it. It lights up first; with text on it, it's no longer sewn. Hold {alt} to put ordinary text there.",
+                "To go round a closed shape, use **Type on a Path**, or select the shape first, then click it.",
                 "Choose the font and size in the **Lettering** panel. Keep letters at least 5 mm tall to sew clearly.",
+            ],
+        ),
+        Tool::TypeOnPath => (
+            "Type on a Path",
+            "",
+            TYPE,
+            "Add lettering along a path.",
+            &[
+                "Click a path, or a shape's edge, and type. The text starts where you click; the path itself is no longer sewn.",
+                "Then, with **Select**, drag the brackets at the text's start and end to set where it begins and ends. Letters that don't fit between them aren't sewn.",
+                "Drag the bracket in the middle to slide the text along the path, or across the path to put it on the other side. Hold {cmd} to only slide it.",
             ],
         ),
     };
@@ -316,6 +357,7 @@ pub fn icon(t: Tool) -> Icon {
         Tool::Hand => Icon::Hand,
         Tool::Pen => Icon::Pen,
         Tool::Curvature => Icon::Curvature,
+        Tool::Column => Icon::Column,
         Tool::AddAnchor => Icon::PenAdd,
         Tool::DeleteAnchor => Icon::PenDelete,
         Tool::Anchor => Icon::AnchorPoint,
@@ -332,6 +374,7 @@ pub fn icon(t: Tool) -> Icon {
         Tool::Eyedropper => Icon::Eyedropper,
         Tool::Measure => Icon::Measure,
         Tool::Text => Icon::Text,
+        Tool::TypeOnPath => Icon::TypeOnPath,
     }
 }
 
@@ -729,7 +772,9 @@ mod tests {
 
     #[test]
     fn every_tool_in_the_strip_is_in_the_glossary_once() {
-        use crate::flyout::{BRUSH_GROUP, BUILD_GROUP, DIRECT_GROUP, PEN_GROUP, SAMPLE_GROUP};
+        use crate::flyout::{
+            BRUSH_GROUP, BUILD_GROUP, DIRECT_GROUP, PEN_GROUP, SAMPLE_GROUP, TYPE_GROUP,
+        };
         let mut strip: Vec<Tool> = crate::commands::TOOLS.iter().map(|t| t.0).collect();
         for g in [
             &DIRECT_GROUP[..],
@@ -737,6 +782,7 @@ mod tests {
             &BRUSH_GROUP,
             &BUILD_GROUP,
             &SAMPLE_GROUP,
+            &TYPE_GROUP,
         ] {
             strip.extend(g.iter().map(|e| e.0));
         }
@@ -752,7 +798,9 @@ mod tests {
 
     #[test]
     fn the_glossary_names_tools_and_keys_as_the_strip_does() {
-        use crate::flyout::{BRUSH_GROUP, BUILD_GROUP, DIRECT_GROUP, PEN_GROUP, SAMPLE_GROUP};
+        use crate::flyout::{
+            BRUSH_GROUP, BUILD_GROUP, DIRECT_GROUP, PEN_GROUP, SAMPLE_GROUP, TYPE_GROUP,
+        };
         for (t, label, key) in crate::commands::TOOLS {
             let e = tool(t);
             // (The strip's slot for the shapes is named for the one in it.)
@@ -767,6 +815,7 @@ mod tests {
             &BRUSH_GROUP,
             &BUILD_GROUP,
             &SAMPLE_GROUP,
+            &TYPE_GROUP,
         ] {
             for (t, name, key, ic) in g {
                 assert_eq!(icon(*t), *ic, "{t:?}'s icon");

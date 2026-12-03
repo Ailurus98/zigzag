@@ -95,6 +95,10 @@ pub enum Cmd {
     Sew,
     SetStitch(u16),
     /// Read the machine's settings bytes, noting what was changed before.
+    /// (Nothing in the window asks for it for now: the Settings bytes
+    /// section, for working out what the bytes mean, was taken out of
+    /// Machine details. The reading itself is kept, and tested.)
+    #[allow(dead_code)]
     ReadSettings(String),
 }
 
@@ -135,8 +139,9 @@ pub struct Machine {
     pub auto_show: bool,
     /// The status last frame (to notice it changing).
     pub last_status: Option<protocol::Status>,
-    /// What was changed before the next settings read ("tension +1").
-    pub settings_label: String,
+    /// What the status bar says only for a while (the connection's lost,
+    /// or else the status it's in), and since when (egui's time).
+    pub said: Option<((bool, Option<protocol::Status>), f64)>,
 }
 
 impl Default for Machine {
@@ -154,7 +159,7 @@ impl Default for Machine {
             picking: None,
             auto_show: true,
             last_status: None,
-            settings_label: String::new(),
+            said: None,
         }
     }
 }
@@ -298,6 +303,22 @@ pub fn has_progress(st: Status) -> bool {
             | Status::Interrupted
             | Status::ReadyToSew
             | Status::Complete
+    )
+}
+
+/// Statuses in which the machine is partway through a job, its trial run
+/// included: it can go on without ZigZag following it.
+pub fn mid_job(st: Status) -> bool {
+    matches!(
+        st,
+        Status::MaskTracing
+            | Status::Sewing
+            | Status::Interrupted
+            | Status::WaitingForColorChange
+            | Status::Paused
+            | Status::Stopped
+            | Status::HoopAvoidance
+            | Status::HoopAvoidanceInProgress
     )
 }
 
