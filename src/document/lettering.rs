@@ -719,14 +719,17 @@ impl TextSpec {
         let body = |s: &str| xml_escape(s);
         // An absolute x is a distance along the text path. Keep startOffset
         // in percent so SVG itself measures arcs and arbitrary Bezier paths.
-        let text_path = |d: &str, offset: f64, text: &str, shift: f64| {
+        let text_path = |d: &str, whole: Option<&str>, offset: f64, text: &str, shift: f64| {
+            let whole = whole
+                .map(|d| format!(" {WHOLE_PATH}=\"{d}\""))
+                .unwrap_or_default();
             let x = if shift == 0.0 {
                 String::new()
             } else {
                 format!(" x=\"{}\"", n(shift))
             };
             format!(
-                "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}{x}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
+                "<path id=\"{arc_id}\" d=\"{d}\"{whole} fill=\"none\" stroke=\"none\"/><text {common}{x}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
                 n(offset),
                 body(text)
             )
@@ -742,11 +745,6 @@ impl TextSpec {
             let mm = [0.1, 0.0, 0.0, 0.1, 0.0, 0.0];
             let d = crate::bezier::to_svg_d(&crate::bezier::transform(&p, mm));
             let text = lines.first().cloned().unwrap_or_default();
-            return text_path(
-                &d,
-                self.path_offset.clamp(0.0, 1.0) * 100.0,
-                &text,
-                shift(&text),
             // With an end of its own, its baseline is only the part of the
             // path that's its room: the letters are aligned in that, none
             // are drawn past its ends, and round a closed path they go on
@@ -759,25 +757,14 @@ impl TextSpec {
             if let Some(room) = room {
                 let room = crate::bezier::to_svg_d(&crate::bezier::transform(&vec![room], mm));
                 let offset = match self.align {
-                    Align::Left => 0,
-                    Align::Center => 50,
-                    Align::Right => 100,
+                    Align::Left => 0.0,
+                    Align::Center => 50.0,
+                    Align::Right => 100.0,
                 };
-                return format!(
-                    "<path id=\"{arc_id}\" d=\"{room}\" {WHOLE_PATH}=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{offset}%\">{}</textPath></text>",
-                    body(&text)
-                );
+                return text_path(&room, Some(&d), offset, &text, shift(&text));
             }
-            let offset = match self.align {
-                Align::Left => self.path_offset * 100.0,
-                Align::Center => 50.0 + (self.path_offset - 0.5) * 100.0,
-                Align::Right => 100.0 - (1.0 - self.path_offset) * 100.0,
-            };
-            return format!(
-                "<path id=\"{arc_id}\" d=\"{d}\" fill=\"none\" stroke=\"none\"/><text {common}><textPath href=\"#{arc_id}\" startOffset=\"{}%\">{}</textPath></text>",
-                n(offset.clamp(0.0, 100.0)),
-                body(&text)
-            );
+            let offset = self.path_offset.clamp(0.0, 1.0) * 100.0;
+            return text_path(&d, None, offset, &text, shift(&text));
         }
         if self.arc_mm.abs() < 0.5 {
             // Lines stacked `leading` cap heights apart, the block centered
@@ -812,7 +799,7 @@ impl TextSpec {
             Align::Center => 50.0,
             Align::Right => 100.0,
         };
-        text_path(&d, offset, &text, shift(&text))
+        text_path(&d, None, offset, &text, shift(&text))
     }
 
     /// Advance from one space to the next with the actual font, size and tracking.
@@ -1941,7 +1928,7 @@ mod tests {
                     align,
                     ..TextSpec::default()
                 };
-                let el = spec.element("t", "tl-arc-1", None);
+                let el = spec.element("t", "tl-arc-1", None, spec.preserve_space);
                 // (As it was worked out: scaled point by point.)
                 let mut p = path.clone();
                 if flip {
@@ -2960,7 +2947,7 @@ mod tests {
             ],
             closed: false,
         }];
-        let made = |text: &str, arc: f64, on_path: bool| {
+        let made = |text: &str, arc: f64, on_path: bool, path_end: Option<f64>| {
             let mut d = Document::empty();
             let spec = TextSpec {
                 text: text.into(),
@@ -2968,6 +2955,7 @@ mod tests {
                 arc_mm: arc,
                 path: on_path.then(|| path.clone()),
                 path_offset: 0.5,
+                path_end,
                 align: Align::Center,
                 ..TextSpec::default()
             };
@@ -2975,15 +2963,20 @@ mod tests {
             let b = svg::shapes_bounds(&d.shapes[i..=i]);
             (d, i, b)
         };
-        for (arc, on_path) in [(25.0, false), (-25.0, false), (0.0, true)] {
-            let (_, _, plain) = made("WAVE", arc, on_path);
-            let (d, i, spaced) = made("WAVE   ", arc, on_path);
+        for (arc, on_path, path_end) in [
+            (25.0, false, None),
+            (-25.0, false, None),
+            (0.0, true, None),
+            (0.0, true, Some(0.95)),
+        ] {
+            let (_, _, plain) = made("WAVE", arc, on_path, path_end);
+            let (d, i, spaced) = made("WAVE   ", arc, on_path, path_end);
             assert!(
                 (plain.min.x - spaced.min.x).abs() < 3.0
                     && (plain.max.x - spaced.max.x).abs() < 3.0
                     && (plain.min.y - spaced.min.y).abs() < 3.0
                     && (plain.max.y - spaced.max.y).abs() < 3.0,
-                "arc={arc} path={on_path}: trailing spaces moved the letters: {plain:?} vs {spaced:?}"
+                "arc={arc} path={on_path} end={path_end:?}: trailing spaces moved the letters: {plain:?} vs {spaced:?}"
             );
             assert_eq!(d.carets(i).at.len(), 8);
         }

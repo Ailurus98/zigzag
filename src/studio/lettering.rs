@@ -1481,14 +1481,12 @@ impl Studio {
                         pressed: true,
                         ..
                     } => {
-                        changed |= t.insert("\n");
                         // (On a path there's one line: what came after
                         // a new one would never be seen, or kept.)
                         if one_line {
                             entered = true;
                         } else {
-                            t.insert("\n");
-                            changed = true;
+                            changed |= t.insert("\n");
                         }
                         false
                     }
@@ -3321,6 +3319,16 @@ mod editing_tests {
         h.run_steps(2);
         assert!(h.state().lettering.typing.is_none());
         assert_eq!(texts(&h), ["  Hi"]);
+    }
+
+    #[test]
+    fn enter_inserts_one_newline_in_canvas_lettering() {
+        let (mut h, _) = placed();
+        type_text(&mut h, "Hi");
+        h.key_press(Key::Enter);
+        h.run_steps(2);
+        type_text(&mut h, "there");
+        assert_eq!(texts(&h), ["Hi\nthere"]);
     }
 
     #[test]

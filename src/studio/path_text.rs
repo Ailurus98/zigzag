@@ -830,8 +830,9 @@ mod tests {
         assert_eq!(h.state().tool, Tool::Text);
         h.event(egui::Event::Text("HI".into()));
         h.run_steps(3);
-        h.key_press(egui::Key::Escape);
+        h.key_press(egui::Key::Enter);
         h.run_steps(4);
+        assert!(h.state().lettering.typing.is_none());
         let i = h.state().sel_index().unwrap();
         let t = spec(&h, i);
         assert_eq!((t.text.as_str(), t.path_end), ("HI", None));
